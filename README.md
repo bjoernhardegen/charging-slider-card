@@ -194,3 +194,9 @@ git push origin vX.Y.Z
 ```
 
 GitHub Actions builds and publishes the release automatically. The tag message appears as release notes in HACS.
+
+---
+
+## License
+
+[MIT](LICENSE)

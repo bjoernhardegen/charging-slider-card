@@ -15,7 +15,7 @@ import { createDemo } from './demo.ts';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const TOKEN_FILE = join(ROOT, 'tests', '.auth', 'ha.json');
-const IMAGE = `ghcr.io/home-assistant/home-assistant:${process.env.HA_VERSION ?? '2026.12.3'}`;
+const IMAGE = `ghcr.io/home-assistant/home-assistant:${process.env.HA_VERSION || '2026.12.3'}`;
 const CONTAINER = 'csc-ha-test';
 const PORT = process.env.HA_PORT ?? '18123';
 
