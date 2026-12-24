@@ -11,6 +11,7 @@
     "noUnusedParameters": true,
     "declaration": false,
     "sourceMap": false,
+    "rootDir": "./src",
     "outDir": "./dist"
   },
   "include": ["src/**/*.ts"],

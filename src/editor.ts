@@ -153,14 +153,14 @@ function buildSchema(t: Translations, hasIdeal: boolean, hasOverride: boolean) {
     { name: 'title', label: t.title, selector: { text: {} } },
     { type: 'grid', name: '', column_min_width: '100px', schema: [
       { name: 'icon',       label: t.icon,       selector: { icon: {} } },
-      { name: 'icon_color', label: t.icon_color, selector: { 'ui-color': {} } },
+      { name: 'icon_color', label: t.icon_color, selector: { ui_color: {} } },
     ]},
     {
       name: 'layout',
       label: t.layout,
       selector: {
         select: {
-          mode: 'list',
+          mode: 'box', // the only mode that shows descriptions
           options: [
             { value: 'inline', label: t.layout_inline, description: t.layout_inline_desc },
             { value: 'bottom', label: t.layout_bottom, description: t.layout_bottom_desc },
@@ -176,13 +176,13 @@ function buildSchema(t: Translations, hasIdeal: boolean, hasOverride: boolean) {
       schema: [
         { name: 'min_entity', label: t.min_entity, selector: { entity: { domain: ['number', 'input_number'] } } },
         { type: 'grid', name: '', column_min_width: '100px', schema: [
-          { name: 'color_min', label: t.color_min, selector: { 'ui-color': {} } },
+          { name: 'color_min', label: t.color_min, selector: { ui_color: {} } },
           { name: 'icon_min',  label: t.icon_min,  selector: { icon: {} } },
         ]},
         ...(hasIdeal ? [
           { name: 'ideal_entity', label: t.ideal_entity, selector: { entity: { domain: ['number', 'input_number'] } } },
           { type: 'grid', name: '', column_min_width: '100px', schema: [
-            { name: 'color_ideal', label: t.color_ideal, selector: { 'ui-color': {} } },
+            { name: 'color_ideal', label: t.color_ideal, selector: { ui_color: {} } },
             { name: 'icon_ideal',  label: t.icon_ideal,  selector: { icon: {} } },
           ]},
         ] : [
@@ -190,7 +190,7 @@ function buildSchema(t: Translations, hasIdeal: boolean, hasOverride: boolean) {
         ]),
         { name: 'max_entity', label: t.max_entity, selector: { entity: { domain: ['number', 'input_number'] } } },
         { type: 'grid', name: '', column_min_width: '100px', schema: [
-          { name: 'color_max', label: t.color_max, selector: { 'ui-color': {} } },
+          { name: 'color_max', label: t.color_max, selector: { ui_color: {} } },
           { name: 'icon_max',  label: t.icon_max,  selector: { icon: {} } },
         ]},
       ],
@@ -202,7 +202,7 @@ function buildSchema(t: Translations, hasIdeal: boolean, hasOverride: boolean) {
       icon: 'mdi:battery-charging',
       schema: [
         { name: 'soc_entity', label: t.soc_entity, selector: { entity: { domain: ['sensor', 'number', 'input_number'] } } },
-        { name: 'color_soc',  label: t.color_soc,  selector: { 'ui-color': {} } },
+        { name: 'color_soc',  label: t.color_soc,  selector: { ui_color: {} } },
         { type: 'grid', name: '', schema: [
           { name: 'show_state',           label: t.show_state,           selector: { boolean: {} } },
           { name: 'hide_state_when_zero', label: t.hide_state_when_zero, selector: { boolean: {} } },
@@ -216,7 +216,7 @@ function buildSchema(t: Translations, hasIdeal: boolean, hasOverride: boolean) {
       icon: 'mdi:timer-outline',
       schema: [
         { name: 'charging_time_entity', label: t.charging_time_entity, selector: { entity: { domain: ['sensor', 'input_text'] } } },
-        { name: 'charging_time_color',  label: t.charging_time_color,  selector: { 'ui-color': {} } },
+        { name: 'charging_time_color',  label: t.charging_time_color,  selector: { ui_color: {} } },
       ],
     },
     {
@@ -252,7 +252,7 @@ function buildSchema(t: Translations, hasIdeal: boolean, hasOverride: boolean) {
                 },
               },
             },
-            { name: 'color_override', label: t.color_override, selector: { 'ui-color': {} } },
+            { name: 'color_override', label: t.color_override, selector: { ui_color: {} } },
           ]},
         ] : []),
       ],
@@ -284,7 +284,7 @@ export class ChargingSliderCardEditor extends LitElement {
       soc_entity:   this._config?.entities?.soc   ?? '',
       color_soc:    this._config?.colors?.soc     ?? '',
       charging_time_entity: this._config?.entities?.charging_time ?? '',
-      charging_time_color: this._config?.charging_time_color ?? 'primary',
+      charging_time_color: this._config?.charging_time_color ?? '',
       charging_power_entity: this._config?.entities?.charging_power ?? '',
       charging_power_max:    this._config?.charging_power_max != null ? String(this._config.charging_power_max) : '',
       show_state:            this._config?.show_state            ?? false,
@@ -305,9 +305,15 @@ export class ChargingSliderCardEditor extends LitElement {
 
     const config: ChargingSliderCardConfig = {
       ...this._config,
-      layout: d.layout,
       entities: { min: d.min_entity, max: d.max_entity },
     };
+
+    // Defaults shown in the form are only written once the user picks something else
+    if (d.layout !== (this._config.layout ?? 'inline')) config.layout = d.layout;
+    if (d.override_ignore !== (this._config.override_ignore ?? 'ideal')) {
+      if (d.override_ignore) config.override_ignore = d.override_ignore;
+      else delete config.override_ignore;
+    }
 
     if (d.title)      config.title      = d.title;      else delete config.title;
     if (d.icon)       config.icon       = d.icon;       else delete config.icon;
@@ -324,8 +330,6 @@ export class ChargingSliderCardEditor extends LitElement {
     else delete config.charging_power_max;
     if (d.override_entity) config.entities.override_entity = d.override_entity;
     else delete config.entities.override_entity;
-    if (d.override_ignore) config.override_ignore = d.override_ignore as ChargingSliderCardConfig['override_ignore'];
-    else delete config.override_ignore;
 
     const colors: ChargingSliderCardConfig['colors'] = {};
     if (d.color_min)      colors.min      = d.color_min;

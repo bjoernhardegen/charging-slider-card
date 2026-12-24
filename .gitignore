@@ -3,3 +3,6 @@ dist/
 .claude/
 release.sh
 CLAUDE.md
+tests/.auth/
+test-results/
+playwright-report/

@@ -1,0 +1,8 @@
+{
+  "domain": "release_preview",
+  "name": "Release preview",
+  "codeowners": [],
+  "documentation": "https://github.com/bjoernhardegen/charging-slider-card",
+  "iot_class": "calculated",
+  "version": "1.0.0"
+}

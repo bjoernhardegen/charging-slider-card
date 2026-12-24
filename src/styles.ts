@@ -3,10 +3,16 @@ import { css } from 'lit';
 export const cardStyles = css`
   :host {
     display: block;
+    height: 100%;
   }
 
   ha-card {
+    height: 100%;
+    min-height: 56px;
     overflow: visible;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
   }
 
   /* ================================================================
@@ -17,10 +23,13 @@ export const cardStyles = css`
     display: flex;
     align-items: center;
     flex-wrap: wrap;
-    gap: 12px;
+    gap: 0 12px;
     padding: 0 16px;
-    min-height: 56px;
     box-sizing: border-box;
+  }
+
+  ha-card.has-bottom-line .card-content {
+    padding-top: 6px;
   }
 
   ha-card.layout-inline .csc-header-row {
@@ -47,7 +56,7 @@ export const cardStyles = css`
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: var(--paper-font-body1_-_font-size, 14px);
+    font-size: var(--ha-font-size-m, 14px);
     font-weight: 500;
     color: var(--primary-text-color);
   }
@@ -66,7 +75,7 @@ export const cardStyles = css`
   }
 
   .csc-state {
-    font-size: 12px;
+    font-size: var(--ha-font-size-s, 12px);
     color: var(--primary-text-color);
     white-space: nowrap;
     overflow: hidden;
@@ -74,7 +83,7 @@ export const cardStyles = css`
   }
 
   .csc-charging-time {
-    font-size: 12px;
+    font-size: var(--ha-font-size-s, 12px);
     color: var(--primary-text-color);
     white-space: nowrap;
     overflow: hidden;
@@ -85,13 +94,25 @@ export const cardStyles = css`
     flex: 0 0 100%;
     padding-left: 36px;
     padding-bottom: 8px;
-    margin-top: -8px;
+  }
+
+  .csc-notice {
+    font-size: var(--ha-font-size-s, 12px);
+    color: var(--error-color, #db4437);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  ha-card.layout-inline .card-content > .csc-notice {
+    flex: 0 0 100%;
+    padding-bottom: 8px;
   }
 
   ha-card.layout-inline .csc-slider-wrap {
     flex: 1 1 0;
     min-width: 0;
-    padding: 10px 0;
+    padding: 6px 0;
   }
 
   /* ================================================================
@@ -102,7 +123,7 @@ export const cardStyles = css`
     display: flex;
     flex-direction: column;
     gap: 8px;
-    padding: 12px 16px 4px;
+    padding: 8px 16px 4px;
   }
 
   ha-card.layout-bottom .csc-header-row {
@@ -112,13 +133,9 @@ export const cardStyles = css`
   }
 
   ha-card.layout-bottom .csc-title {
-    font-size: var(--paper-font-subhead_-_font-size, 14px);
+    font-size: var(--ha-font-size-m, 14px);
     font-weight: 500;
     color: var(--primary-text-color);
-  }
-
-  ha-card.layout-bottom .csc-slider-wrap {
-    padding: 8px 0 10px;
   }
 
   /* ================================================================
@@ -296,7 +313,7 @@ export const cardStyles = css`
     transform: translateX(-50%);
     background: var(--card-background-color, #fff);
     color: var(--primary-text-color);
-    font-size: 12px;
+    font-size: var(--ha-font-size-s, 12px);
     font-weight: 600;
     padding: 3px 8px;
     border-radius: 6px;
@@ -329,7 +346,6 @@ export const cardStyles = css`
   .csc-legend {
     position: relative;
     height: 18px;
-    margin-top: 4px;
   }
 
   ha-card.layout-inline .csc-legend {

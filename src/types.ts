@@ -31,13 +31,20 @@ export interface ChargingSliderCardConfig {
   handle_icons?: Partial<Record<HandleKey, string>>;
 }
 
-export interface NumberEntityState {
+export interface GridOptions {
+  columns?: number | 'full';
+  rows?: number | 'auto';
+  min_columns?: number;
+  min_rows?: number;
+}
+
+export interface EntityState {
   entity_id: string;
   state: string;
   attributes: {
-    min: number;
-    max: number;
-    step: number;
+    min?: number;
+    max?: number;
+    step?: number;
     unit_of_measurement?: string;
     friendly_name?: string;
   };
@@ -45,7 +52,9 @@ export interface NumberEntityState {
 
 export interface Hass {
   language: string;
-  states: Record<string, NumberEntityState>;
+  localize(key: string, values?: Record<string, string>): string;
+  states: Record<string, EntityState>;
+  formatEntityState?(entity: EntityState, state?: string): string;
   callService(
     domain: string,
     service: string,
