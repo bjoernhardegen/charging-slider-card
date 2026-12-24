@@ -175,6 +175,7 @@ npm test                              # build, start Home Assistant, run all tes
 npm test -- ordering                  # only the ordering and step logic
 HA_VERSION=2026.12.3 npm test         # test against a specific Home Assistant version
 npm run ha -- up                      # keep an instance running for faster test runs
+npm run ha -- demo                    # same, plus a dashboard to try the card by hand
 npm run ha -- down                    # remove it again
 ```
 

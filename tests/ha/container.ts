@@ -1,7 +1,7 @@
 /**
  * Steuert die Home-Assistant-Wegwerfinstanz für die Tests.
  *
- *   npm run ha -- up|down|status
+ *   npm run ha -- up|demo|down|status
  *
  * Andere HA-Fassung prüfen: HA_VERSION=2027.1.0 npm test
  */
@@ -11,6 +11,7 @@ import { dirname, join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { HaClient, type HaTokens } from './client.ts';
+import { createDemo } from './demo.ts';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const TOKEN_FILE = join(ROOT, 'tests', '.auth', 'ha.json');
@@ -158,6 +159,13 @@ async function main(command: string | undefined): Promise<void> {
       console.log(`${started ? 'Gestartet' : 'Läuft bereits'}: ${HA_URL} (Benutzer test / Passwort test-only)`);
       break;
     }
+    case 'demo': {
+      await up();
+      const client = await HaClient.connect(readTokens());
+      const path = await createDemo(client).finally(() => client.close());
+      console.log(`Demo: ${HA_URL}${path} (Benutzer test / Passwort test-only)`);
+      break;
+    }
     case 'down':
       assertDocker();
       down();
@@ -168,7 +176,7 @@ async function main(command: string | undefined): Promise<void> {
       console.log(runningImage() ?? 'läuft nicht');
       break;
     default:
-      console.error('Aufruf: npm run ha -- up|down|status');
+      console.error('Aufruf: npm run ha -- up|demo|down|status');
       process.exitCode = 2;
   }
 }
