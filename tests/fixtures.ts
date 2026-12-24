@@ -17,7 +17,7 @@ export interface SetValueCall {
   value: unknown;
 }
 
-/** Entitäten eines einzelnen Tests; jeder Test hat eigene, damit alle parallel laufen können. */
+/** Entities of a single test. Every test has its own, so all of them can run in parallel. */
 export class Sandbox {
   readonly id = `csc${randomBytes(4).toString('hex')}`;
   private cleanups: Array<() => Promise<unknown>> = [];
@@ -51,14 +51,14 @@ export class Sandbox {
     return this.helper('input_boolean', name, { initial });
   }
 
-  /** Reserviert eine Entitäts-ID, die es (noch) nicht gibt. */
+  /** Reserves an entity ID that does not exist (yet). */
   reserve(name: string): string {
     const entityId = `number.${this.id}_${name}`;
     this.cleanups.push(() => this.ha.removeState(entityId));
     return entityId;
   }
 
-  /** Min 20 / Ideal 70 / Max 90, der Standardfall der meisten Tests. */
+  /** Min 20 / ideal 70 / max 90, the default case for most tests. */
   async handles(): Promise<{ min: string; ideal: string; max: string }> {
     return {
       min: await this.number('min', 20),
@@ -67,14 +67,14 @@ export class Sandbox {
     };
   }
 
-  /** Legt ein eigenes Dashboard mit genau einer Karte an und öffnet es. */
+  /** Creates a dashboard with exactly one card and opens it. */
   async open(
     entities: ChargingSliderCardConfig['entities'],
     config: CardConfig = {},
     { edit = false } = {}
   ): Promise<CardPage> {
     const urlPath = `csc-${this.id}`;
-    const card = { type: 'custom:charging-slider-card', title: 'Testkarte', layout: 'bottom', ...config, entities };
+    const card = { type: 'custom:charging-slider-card', title: 'Test card', layout: 'bottom', ...config, entities };
     const { id } = await this.ha.send<{ id: string }>('lovelace/dashboards/create', {
       url_path: urlPath, title: this.id, mode: 'storage', show_in_sidebar: false,
     });
@@ -113,7 +113,7 @@ export class CardPage {
     this.root = page.locator('charging-slider-card').first();
     this.handles = this.root.locator('.csc-handle');
 
-    page.on('pageerror', (err) => this.problems.push(`Ausnahme: ${err.message}`));
+    page.on('pageerror', (err) => this.problems.push(`exception: ${err.message}`));
     page.on('console', (msg) => {
       if (msg.type() === 'error' || msg.type() === 'warning') this.problems.push(`${msg.type()}: ${msg.text()}`);
     });
@@ -137,15 +137,15 @@ export class CardPage {
     await expect(this.handle(key)).toHaveAttribute('aria-valuenow', String(value));
   }
 
-  /** Greift ein Handle, ohne loszulassen. */
+  /** Grabs a handle without releasing it. */
   async grab(key: HandleKey, button: 'left' | 'right' = 'left'): Promise<void> {
-    // hover() wartet, bis das Handle wirklich getroffen wird. Nach dem ersten Rendern
-    // liegt noch kurz der Ladebildschirm von HA über der Karte.
+    // hover() waits until the handle can actually be hit: right after the first render,
+    // HA's launch screen still covers the card for a moment.
     await this.handle(key).hover();
     await this.page.mouse.down({ button });
   }
 
-  /** Zieht ein Handle auf eine Position in Prozent der Schiene. */
+  /** Drags a handle to a position given in percent of the track. */
   async drag(key: HandleKey, percent: number, button: 'left' | 'right' = 'left'): Promise<void> {
     const track = (await this.root.locator('.csc-track-container').boundingBox())!;
     await this.grab(key, button);
@@ -153,7 +153,7 @@ export class CardPage {
     await this.page.mouse.up({ button });
   }
 
-  /** Zustand, den die Karte gerade von HA kennt. */
+  /** State the card currently knows from HA. */
   knownState(entityId: string): Promise<string | undefined> {
     return this.root.evaluate(
       (el, id) => (el as unknown as { hass: { states: Record<string, { state: string }> } }).hass.states[id]?.state,
@@ -168,7 +168,7 @@ export class CardPage {
     return editor;
   }
 
-  /** In HA gespeicherte Konfiguration der Karte. */
+  /** Card configuration as saved in HA. */
   async savedConfig(): Promise<Record<string, unknown>> {
     const config = await this.ha.send<{ views: Array<{ sections: Array<{ cards: Array<Record<string, unknown>> }> }> }>(
       'lovelace/config',

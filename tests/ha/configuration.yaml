@@ -1,3 +1,3 @@
-# Konfiguration der Wegwerf-Instanz für die Playwright-Tests (siehe container.ts).
-# Helfer und Dashboards legen die Tests selbst über die API an.
+# Configuration of the disposable instance for the Playwright tests (see container.ts).
+# The tests create helpers and dashboards themselves via the API.
 default_config:

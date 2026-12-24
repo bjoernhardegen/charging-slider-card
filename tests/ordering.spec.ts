@@ -1,4 +1,4 @@
-/** Reihenfolge und Raster ohne Browser. */
+/** Ordering and step grid, without a browser. */
 import { expect, test } from '@playwright/test';
 import { moveHandle } from '../src/ordering.ts';
 
@@ -6,27 +6,27 @@ const percent = { entityMin: 0, entityMax: 100, step: 5 };
 const three = [percent, percent, percent];
 const free = [false, false, false];
 
-test('schiebt Nachbarn in beide Richtungen', () => {
+test('pushes neighbors in both directions', () => {
   expect(moveHandle(three, [20, 70, 90], free, 0, 80, 5)).toEqual([80, 85, 90]);
   expect(moveHandle(three, [20, 70, 90], free, 2, 10, 5)).toEqual([0, 5, 10]);
 });
 
-test('hält an, wenn die Nachbarn am Anschlag sind', () => {
+test('stops when the neighbors reach their limit', () => {
   expect(moveHandle(three, [20, 70, 90], free, 0, 100, 5)).toEqual([90, 95, 100]);
   expect(moveHandle(three, [20, 70, 90], free, 2, 0, 5)).toEqual([0, 5, 10]);
 });
 
-test('gesperrte Handles wirken als Wand', () => {
+test('locked handles act as a wall', () => {
   const locked = [false, true, false];
   expect(moveHandle(three, [20, 70, 90], locked, 0, 85, 5)).toEqual([65, 70, 90]);
   expect(moveHandle(three, [20, 70, 90], locked, 2, 10, 5)).toEqual([20, 70, 75]);
 });
 
-test('unbekannte Werte werden übergangen', () => {
+test('unknown values are skipped', () => {
   expect(moveHandle(three, [20, NaN, 90], [false, true, false], 0, 95, 5)).toEqual([95, NaN, 100]);
 });
 
-test('Raster beginnt beim Minimum, das Maximum bleibt erreichbar', () => {
+test('grid starts at the minimum, the maximum stays reachable', () => {
   const grid = { entityMin: 1, entityMax: 100, step: 5 };
   expect(moveHandle([grid], [1], [false], 0, 50, 5)).toEqual([51]);
   expect(moveHandle([grid], [1], [false], 0, 100, 5)).toEqual([100]);
@@ -34,8 +34,8 @@ test('Raster beginnt beim Minimum, das Maximum bleibt erreichbar', () => {
   expect(moveHandle([fine], [0], [false], 0, 0.31, 0.1)).toEqual([0.3]);
 });
 
-test('Zufallsfälle: geordnet, im Raster, Gesperrtes unverändert', () => {
-  // Verstöße sammeln statt je Fall expect(): das ist bei dieser Fallzahl um Größenordnungen schneller
+test('random cases: ordered, on the grid, locked handles unchanged', () => {
+  // Collect violations instead of calling expect() per case, which is far slower at this volume
   const violations: string[] = [];
   let checked = 0;
   let seed = 42;

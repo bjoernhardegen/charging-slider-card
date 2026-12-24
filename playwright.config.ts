@@ -14,7 +14,7 @@ export default defineConfig({
     baseURL: HA_URL,
     locale: 'de-DE',
     actionTimeout: 10_000,
-    // Der Service Worker von HA würde Ressourcen zwischenspeichern
+    // HA's service worker would cache resources
     serviceWorkers: 'block',
     screenshot: 'only-on-failure',
     trace: 'retain-on-failure',

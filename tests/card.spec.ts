@@ -1,9 +1,9 @@
-/** Verhalten, das heute funktioniert und so bleiben soll. */
+/** General behavior of the card. */
 import { expect, test } from './fixtures.ts';
 
 for (const layout of ['inline', 'bottom'] as const) {
   for (const colorScheme of ['light', 'dark'] as const) {
-    test(`zeigt alle Werte: ${layout}, ${colorScheme}`, async ({ sandbox, page }, testInfo) => {
+    test(`shows all values: ${layout}, ${colorScheme}`, async ({ sandbox, page }, testInfo) => {
       await page.emulateMedia({ colorScheme });
       const entities = {
         ...(await sandbox.handles()),
@@ -28,7 +28,7 @@ for (const layout of ['inline', 'bottom'] as const) {
   }
 }
 
-test('passt ohne Überlauf auf Mobilbreite', async ({ sandbox, page }) => {
+test('fits mobile width without overflow', async ({ sandbox, page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const card = await sandbox.open(await sandbox.handles(), { layout: 'inline' });
   await expect(card.handles).toHaveCount(3);
@@ -39,7 +39,7 @@ test('passt ohne Überlauf auf Mobilbreite', async ({ sandbox, page }) => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
 
-test('Ziehen schiebt den Nachbarn mit und speichert beide Werte', async ({ sandbox, ha }) => {
+test('dragging pushes the neighbor along and saves both values', async ({ sandbox, ha }) => {
   const entities = await sandbox.handles();
   const card = await sandbox.open(entities);
   await card.expectValue('min', 20);
@@ -53,7 +53,7 @@ test('Ziehen schiebt den Nachbarn mit und speichert beide Werte', async ({ sandb
   await card.expectValue('ideal', 85);
 });
 
-test('Pfeiltasten verstellen um einen Schritt und speichern', async ({ sandbox, ha }) => {
+test('arrow keys move by one step and save', async ({ sandbox, ha }) => {
   const entities = await sandbox.handles();
   const card = await sandbox.open(entities);
   await card.expectValue('min', 20);
@@ -64,7 +64,7 @@ test('Pfeiltasten verstellen um einen Schritt und speichern', async ({ sandbox, 
   await card.expectValue('min', 25);
 });
 
-test('übernimmt Änderungen aus Home Assistant', async ({ sandbox, ha }) => {
+test('picks up changes from Home Assistant', async ({ sandbox, ha }) => {
   const entities = await sandbox.handles();
   const card = await sandbox.open(entities);
   await card.expectValue('min', 20);
@@ -74,7 +74,7 @@ test('übernimmt Änderungen aus Home Assistant', async ({ sandbox, ha }) => {
   await card.expectValue('min', 35);
 });
 
-test('Override-Knopf schaltet die Entität und sperrt das Ideal-Handle', async ({ sandbox, ha }) => {
+test('override button toggles the entity and locks the ideal handle', async ({ sandbox, ha }) => {
   const override = await sandbox.boolean('override');
   const card = await sandbox.open({ ...(await sandbox.handles()), override_entity: override });
   await expect(card.handle('ideal')).not.toHaveClass(/is-overridden/);
@@ -86,7 +86,7 @@ test('Override-Knopf schaltet die Entität und sperrt das Ideal-Handle', async (
   await expect(card.handle('min')).not.toHaveClass(/is-overridden/);
 });
 
-test('Editor zeigt in allen Abschnitten funktionierende Eingabefelder', async ({ sandbox }) => {
+test('editor shows working inputs in every section', async ({ sandbox }) => {
   const entities = { ...(await sandbox.handles()), override_entity: await sandbox.boolean('override') };
   const card = await sandbox.open(entities, {}, { edit: true });
   const editor = await card.openEditor();
@@ -97,7 +97,7 @@ test('Editor zeigt in allen Abschnitten funktionierende Eingabefelder', async ({
     await panel.evaluate((el) => ((el as unknown as { expanded: boolean }).expanded = true));
   }
 
-  // Ein Selektor, den HA nicht mehr kennt, hätte keinen sichtbaren Inhalt
+  // A selector HA no longer supports would have no visible content
   const selectors = editor.locator('ha-selector');
   await expect(selectors).toHaveCount(24);
   await expect

@@ -1,9 +1,9 @@
 /**
- * Steuert die Home-Assistant-Wegwerfinstanz für die Tests.
+ * Controls the disposable Home Assistant instance used by the tests.
  *
  *   npm run ha -- up|demo|down|status
  *
- * Andere HA-Fassung prüfen: HA_VERSION=2027.1.0 npm test
+ * Test another HA version: HA_VERSION=2027.1.0 npm test
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -30,11 +30,11 @@ function assertDocker(): void {
   try {
     docker('version', '--format', '{{.Server.Version}}');
   } catch {
-    throw new Error('Docker ist nicht erreichbar. Bitte Docker Desktop starten und erneut versuchen.');
+    throw new Error('Docker is not reachable. Start Docker and try again.');
   }
 }
 
-/** Image des laufenden Test-Containers, sonst null. */
+/** Image of the running test container, or null. */
 function runningImage(): string | null {
   return docker('ps', '--filter', `name=^${CONTAINER}$`, '--format', '{{.Image}}') || null;
 }
@@ -48,11 +48,11 @@ async function requestTokens(params: Record<string, string>): Promise<HaTokens> 
     method: 'POST',
     body: new URLSearchParams({ ...params, client_id: CLIENT_ID }),
   });
-  if (!res.ok) throw new Error(`Token-Anfrage: HTTP ${res.status}`);
+  if (!res.ok) throw new Error(`Token request: HTTP ${res.status}`);
   const token = (await res.json()) as HaTokens;
   const tokens: HaTokens = {
     ...token,
-    // Beim Erneuern liefert HA kein neues Refresh-Token mit
+    // HA does not return a new refresh token when refreshing
     refresh_token: token.refresh_token ?? params.refresh_token,
     hassUrl: HA_URL,
     clientId: CLIENT_ID,
@@ -69,7 +69,7 @@ async function waitUntil(what: string, check: () => Promise<boolean>, timeoutMs 
     if (await check().catch(() => false)) return;
     await sleep(500);
   }
-  throw new Error(`Zeitüberschreitung: ${what}. Details: docker logs ${CONTAINER}`);
+  throw new Error(`Timeout: ${what}. Details: docker logs ${CONTAINER}`);
 }
 
 async function onboard(): Promise<HaTokens> {
@@ -86,7 +86,8 @@ async function onboard(): Promise<HaTokens> {
     return (await res.json()) as Record<string, string>;
   };
 
-  // Nur für die lokale Wegwerfinstanz, die ausschließlich an 127.0.0.1 lauscht
+  // Only for the disposable local instance, which listens on 127.0.0.1 only.
+  // German on purpose: it covers the translations and the decimal comma.
   const user = await post('/api/onboarding/users', {
     client_id: CLIENT_ID,
     name: 'Test',
@@ -101,7 +102,7 @@ async function onboard(): Promise<HaTokens> {
   return tokens;
 }
 
-/** Startet die Instanz oder verwendet die laufende weiter. */
+/** Starts the instance or reuses the running one. */
 export async function up(): Promise<{ started: boolean }> {
   assertDocker();
 
@@ -110,12 +111,12 @@ export async function up(): Promise<{ started: boolean }> {
       await requestTokens({ grant_type: 'refresh_token', refresh_token: readTokens().refresh_token });
       return { started: false };
     } catch {
-      // Tokens passen nicht zur Instanz: unten neu aufsetzen
+      // Tokens do not match the instance: set it up again below
     }
   }
 
   down();
-  console.log(`Starte ${IMAGE} …`);
+  console.log(`Starting ${IMAGE} …`);
   mkdirSync(join(ROOT, 'dist'), { recursive: true });
   execFileSync(
     'docker',
@@ -131,11 +132,11 @@ export async function up(): Promise<{ started: boolean }> {
     { stdio: ['ignore', 'ignore', 'inherit'] }
   );
 
-  await waitUntil('Home Assistant antwortet nicht', async () => (await fetch(`${HA_URL}/api/onboarding`)).ok);
+  await waitUntil('Home Assistant does not respond', async () => (await fetch(`${HA_URL}/api/onboarding`)).ok);
   const client = await HaClient.connect(await onboard());
   try {
     await waitUntil(
-      'Home Assistant ist nicht fertig gestartet',
+      'Home Assistant did not finish starting',
       async () => (await client.send<{ state: string }>('get_config')).state === 'RUNNING'
     );
     await client.send('lovelace/resources/create', {
@@ -156,27 +157,27 @@ async function main(command: string | undefined): Promise<void> {
   switch (command) {
     case 'up': {
       const { started } = await up();
-      console.log(`${started ? 'Gestartet' : 'Läuft bereits'}: ${HA_URL} (Benutzer test / Passwort test-only)`);
+      console.log(`${started ? 'Started' : 'Already running'}: ${HA_URL} (user test / password test-only)`);
       break;
     }
     case 'demo': {
       await up();
       const client = await HaClient.connect(readTokens());
       const path = await createDemo(client).finally(() => client.close());
-      console.log(`Demo: ${HA_URL}${path} (Benutzer test / Passwort test-only)`);
+      console.log(`Demo: ${HA_URL}${path} (user test / password test-only)`);
       break;
     }
     case 'down':
       assertDocker();
       down();
-      console.log('Entfernt.');
+      console.log('Removed.');
       break;
     case 'status':
       assertDocker();
-      console.log(runningImage() ?? 'läuft nicht');
+      console.log(runningImage() ?? 'not running');
       break;
     default:
-      console.error('Aufruf: npm run ha -- up|demo|down|status');
+      console.error('Usage: npm run ha -- up|demo|down|status');
       process.exitCode = 2;
   }
 }

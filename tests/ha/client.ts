@@ -1,4 +1,4 @@
-/** Schlanker Client für REST- und WebSocket-API der Test-Instanz. */
+/** Minimal client for the REST and WebSocket API of the test instance. */
 
 export interface HaTokens {
   access_token: string;
@@ -32,7 +32,7 @@ export class HaClient {
     return new Promise((resolve, reject) => {
       const ws = new WebSocket(tokens.hassUrl.replace(/^http/, 'ws') + '/api/websocket');
       const client = new HaClient(tokens, ws);
-      ws.onerror = () => reject(new Error('WebSocket-Verbindung zu Home Assistant fehlgeschlagen'));
+      ws.onerror = () => reject(new Error('WebSocket connection to Home Assistant failed'));
       ws.onmessage = (event) => {
         const msg = JSON.parse(String(event.data));
         if (msg.type === 'auth_required') {
@@ -40,7 +40,7 @@ export class HaClient {
         } else if (msg.type === 'auth_ok') {
           resolve(client);
         } else if (msg.type === 'auth_invalid') {
-          reject(new Error(`Home Assistant lehnt das Token ab: ${msg.message}`));
+          reject(new Error(`Home Assistant rejected the token: ${msg.message}`));
         } else if (msg.type === 'result') {
           client.pending.get(msg.id)?.(msg);
           client.pending.delete(msg.id);
@@ -53,7 +53,7 @@ export class HaClient {
     this.ws.close();
   }
 
-  /** WebSocket-Kommando; wirft bei Fehlern. */
+  /** Sends a WebSocket command; throws on errors. */
   async send<T = unknown>(type: string, data: Record<string, unknown> = {}): Promise<T> {
     const id = this.nextId++;
     const reply = await new Promise<WsReply>((resolve) => {
@@ -77,7 +77,7 @@ export class HaClient {
 
   async state(entityId: string): Promise<string> {
     const res = await this.rest('GET', `/api/states/${entityId}`);
-    if (!res.ok) throw new Error(`Zustand von ${entityId}: HTTP ${res.status}`);
+    if (!res.ok) throw new Error(`State of ${entityId}: HTTP ${res.status}`);
     return ((await res.json()) as { state: string }).state;
   }
 
@@ -85,10 +85,10 @@ export class HaClient {
     return parseFloat(await this.state(entityId));
   }
 
-  /** Setzt einen Zustand direkt in der State Machine, auch für nicht existierende Entitäten. */
+  /** Writes directly to the state machine, even for entities that do not exist. */
   async forceState(entityId: string, state: string, attributes: Record<string, unknown> = {}): Promise<void> {
     const res = await this.rest('POST', `/api/states/${entityId}`, { state, attributes });
-    if (!res.ok) throw new Error(`Zustand von ${entityId} setzen: HTTP ${res.status}`);
+    if (!res.ok) throw new Error(`Setting state of ${entityId}: HTTP ${res.status}`);
   }
 
   async removeState(entityId: string): Promise<void> {

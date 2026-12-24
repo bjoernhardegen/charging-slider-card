@@ -1,8 +1,8 @@
-/** Fehler, die es einmal gab. Die Nummern stammen aus dem Review gegen HA 2026.12.3. */
+/** Bugs that used to exist. The numbers come from the review against HA 2026.12.3. */
 import { expect, test } from './fixtures.ts';
 
-test.describe('behobene Fehler', () => {
-  test('1: nicht verfügbare Entität erzeugt weder NaN noch ungültige Aufrufe', async ({ sandbox, ha, page }) => {
+test.describe('fixed bugs', () => {
+  test('1: unavailable entity causes neither NaN nor invalid calls', async ({ sandbox, ha, page }) => {
     const entities = await sandbox.handles();
     await ha.forceState(entities.ideal, 'unavailable', { min: 0, max: 100, step: 5 });
     const card = await sandbox.open(entities);
@@ -18,13 +18,13 @@ test.describe('behobene Fehler', () => {
     await expect.soft(card.root.locator('.csc-notice')).toContainText('nicht verfügbar');
     expect(await ha.numericState(entities.min)).toBe(40);
 
-    // Kommt die Entität zurück, ist alles wieder da
+    // Everything is back once the entity returns
     await ha.forceState(entities.ideal, '70', { min: 0, max: 100, step: 5 });
     await expect(card.handle('ideal')).toBeVisible();
     await expect(card.root.locator('.csc-notice')).toHaveCount(0);
   });
 
-  test('2: gesperrtes Handle reagiert nicht auf die Tastatur', async ({ sandbox, ha, page }) => {
+  test('2: locked handle ignores the keyboard', async ({ sandbox, ha, page }) => {
     const entities = { ...(await sandbox.handles()), override_entity: await sandbox.boolean('override', true) };
     await ha.callService('input_number', 'set_value', { entity_id: entities.min, value: 65 });
     const card = await sandbox.open(entities);
@@ -38,7 +38,7 @@ test.describe('behobene Fehler', () => {
     expect(await ha.numericState(entities.min)).toBe(65);
   });
 
-  test('3: Ziehen gegen ein gesperrtes Handle hält die Reihenfolge ein', async ({ sandbox, ha }) => {
+  test('3: dragging against a locked handle keeps the order', async ({ sandbox, ha }) => {
     const entities = { ...(await sandbox.handles()), override_entity: await sandbox.boolean('override', true) };
     const card = await sandbox.open(entities);
     await expect(card.handle('ideal')).toHaveClass(/is-overridden/);
@@ -50,7 +50,7 @@ test.describe('behobene Fehler', () => {
     expect(await ha.numericState(entities.min)).toBeLessThan(70);
   });
 
-  test('4: Karte erscheint, sobald fehlende Entitäten auftauchen', async ({ sandbox, ha }) => {
+  test('4: handles appear once missing entities show up', async ({ sandbox, ha }) => {
     const min = sandbox.reserve('min');
     const max = sandbox.reserve('max');
     const card = await sandbox.open({ min, max });
@@ -66,7 +66,7 @@ test.describe('behobene Fehler', () => {
     await expect(card.root.locator('.csc-notice')).toHaveCount(0);
   });
 
-  test('5: Änderungen während des Ziehens werden danach angezeigt', async ({ sandbox, ha, page }) => {
+  test('5: changes during a drag are shown afterwards', async ({ sandbox, ha, page }) => {
     const soc = await sandbox.number('soc', 55, { step: 1 });
     const card = await sandbox.open({ ...(await sandbox.handles()), soc });
     const bar = card.root.locator('.csc-soc');
@@ -80,18 +80,18 @@ test.describe('behobene Fehler', () => {
     await expect(bar).toHaveAttribute('style', /width: 12%/);
   });
 
-  test('6: Editor ändert nur, was geändert wurde', async ({ sandbox, page }) => {
+  test('6: editor only writes what was changed', async ({ sandbox, page }) => {
     const card = await sandbox.open(await sandbox.handles(), { layout: undefined }, { edit: true });
     const editor = await card.openEditor();
 
-    await editor.locator('ha-selector-text input').first().fill('Neuer Titel');
+    await editor.locator('ha-selector-text input').first().fill('New title');
     await page.getByRole('button', { name: 'Speichern' }).click();
 
-    await expect.poll(async () => (await card.savedConfig()).title).toBe('Neuer Titel');
-    expect(await card.savedConfig()).toEqual({ ...card.initialConfig, title: 'Neuer Titel' });
+    await expect.poll(async () => (await card.savedConfig()).title).toBe('New title');
+    expect(await card.savedConfig()).toEqual({ ...card.initialConfig, title: 'New title' });
   });
 
-  test('7: Werte rasten im Raster der Entität ein', async ({ sandbox }) => {
+  test("7: values snap to the entity's grid", async ({ sandbox }) => {
     const grid = { min: 6, max: 32, step: 2.5 };
     const card = await sandbox.open({
       min: await sandbox.number('min', 8.5, grid),
@@ -106,7 +106,7 @@ test.describe('behobene Fehler', () => {
     expect(steps).toBeCloseTo(Math.round(steps), 6);
   });
 
-  test('8: rechte Maustaste zieht nicht', async ({ sandbox, ha, page }) => {
+  test('8: right mouse button does not drag', async ({ sandbox, ha, page }) => {
     const entities = await sandbox.handles();
     const card = await sandbox.open(entities);
     await card.expectValue('min', 20);
@@ -118,7 +118,7 @@ test.describe('behobene Fehler', () => {
     expect(await ha.numericState(entities.min)).toBe(20);
   });
 
-  test('Änderung eines anderen Handles während des Ziehens bleibt erhalten', async ({ sandbox, ha, page }) => {
+  test('change of another handle during a drag is kept', async ({ sandbox, ha, page }) => {
     const entities = await sandbox.handles();
     const card = await sandbox.open(entities);
     const track = (await card.root.locator('.csc-track-container').boundingBox())!;
@@ -134,9 +134,9 @@ test.describe('behobene Fehler', () => {
     expect(card.setValueCalls).toEqual([{ entityId: entities.min, value: 40 }]);
   });
 
-  test('lehnt HA den Aufruf ab, zeigt die Karte wieder den echten Wert', async ({ sandbox, ha }) => {
+  test('card returns to the actual value when HA rejects the call', async ({ sandbox, ha }) => {
     const entities = await sandbox.handles();
-    // Karte glaubt an ein Maximum von 200, die Entität erlaubt nur 100
+    // The card assumes a maximum of 200, the entity only allows 100
     await ha.forceState(entities.max, '90', { min: 0, max: 200, step: 5 });
     const card = await sandbox.open(entities);
     await card.expectValue('max', 90);
@@ -145,6 +145,6 @@ test.describe('behobene Fehler', () => {
 
     await expect.poll(() => card.setValueCalls).toEqual([{ entityId: entities.max, value: 160 }]);
     await card.expectValue('max', 90);
-    expect(card.problems.filter((p) => p.startsWith('Ausnahme'))).toEqual([]);
+    expect(card.problems.filter((p) => p.startsWith('exception'))).toEqual([]);
   });
 });
