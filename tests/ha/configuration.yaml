@@ -1,0 +1,3 @@
+# Konfiguration der Wegwerf-Instanz für die Playwright-Tests (siehe container.ts).
+# Helfer und Dashboards legen die Tests selbst über die API an.
+default_config:

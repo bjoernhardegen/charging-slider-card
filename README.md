@@ -164,6 +164,21 @@ The card uses imperative DOM management for slider handles to avoid Lit re-rende
 npm run build   # builds dist/charging-slider-card.js
 ```
 
+### Tests
+
+The Playwright tests run the built card inside a real, disposable Home Assistant container. Docker must be running; Node.js 22.18 or newer is required.
+
+```bash
+npx playwright install chromium       # once
+npm test                              # build, start Home Assistant, run all tests, clean up
+npm test -- --grep-invert @bug        # only the behavior that is expected to work
+HA_VERSION=2026.12.3 npm test         # test against a specific Home Assistant version
+npm run ha -- up                      # keep an instance running for faster test runs
+npm run ha -- down                    # remove it again
+```
+
+`tests/known-bugs.spec.ts` (tag `@bug`) describes the intended behavior for known bugs; these tests fail until the bug is fixed.
+
 ### Releasing a new version
 
 Use an **annotated tag** — the message is used as the GitHub Release body and displayed in HACS:
