@@ -71,6 +71,11 @@ export async function createDemo(ha: HaClient): Promise<string> {
             card('Charging current', amps),
             { type: 'entities', entities: [amps.min, amps.max] }
           ),
+          section(
+            'Next release',
+            'The newest version in CHANGELOG.md as an update. Select it to see the release notes.',
+            { type: 'tile', entity: 'update.charging_slider_card', tap_action: { action: 'more-info' } }
+          ),
         ],
       }],
     },

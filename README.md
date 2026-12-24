@@ -174,34 +174,29 @@ npm run typecheck
 | `src/styles.ts` | CSS, based on Home Assistant's CSS variables |
 | `src/types.ts` | TypeScript interfaces |
 
-### Tests
+### Demo and tests
 
-The Playwright tests run the built card inside a real, disposable Home Assistant container. They need a running Docker and Node.js 22.18 or newer.
+The demo and the Playwright tests run the built card inside a real, disposable Home Assistant container without a login. They need a running Docker and Node.js 22.18 or newer.
 
 ```bash
 npx playwright install chromium       # once
 npm test                              # build, start Home Assistant, run all tests, clean up
 npm test -- ordering                  # only the ordering and step logic
 HA_VERSION=2026.12.3 npm test         # test against a specific Home Assistant version
+npm run ha -- dev                     # demo dashboard, rebuilds the card on changes
+npm run ha -- demo                    # demo dashboard with the current build
 npm run ha -- up                      # keep an instance running for faster test runs
-npm run ha -- demo                    # same, plus a dashboard to try the card by hand;
-                                      # run again after a build so that browsers load the new version
-npm run ha -- down                    # remove it again
+npm run ha -- down                    # remove the instance again
 npm run screenshots                   # regenerate the images in assets/ (needs ffmpeg)
 ```
 
+In [T3 Code](https://t3.codes), the same commands can be imported from `t3.json`.
+
 ### Releasing a new version
 
-Push an **annotated tag**. GitHub Actions builds the card and publishes the release, with the tag message as release notes:
+Everything is part of the pull request: add a version to [CHANGELOG.md](CHANGELOG.md), for example `## [1.4.0] - 2027-01-31`. Once it is merged and the tests on `main` pass, GitHub Actions publishes the release `v1.4.0` with the built card and this section as release notes. Merging without a new version publishes nothing.
 
-```bash
-git tag -a vX.Y.Z --cleanup=whitespace -m "## vX.Y.Z – Short description
-
-- Feature A
-- Feature B"
-
-git push origin main vX.Y.Z
-```
+Home Assistant shows these notes before an update. The demo has a preview of that dialog under **Next release**, and the tests check it.
 
 <!-- ha-marketplace:exclude-end -->
 

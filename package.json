@@ -10,7 +10,7 @@
     "pretest": "npm run build",
     "test": "playwright test",
     "screenshots": "npm run build && playwright test -c playwright.screenshots.config.ts",
-    "ha": "node tests/ha/container.ts"
+    "ha": "node tests/ha/cli.ts"
   },
   "dependencies": {
     "lit": "^3.3.3"

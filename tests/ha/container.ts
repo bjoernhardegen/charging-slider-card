@@ -1,21 +1,20 @@
 /**
- * Controls the disposable Home Assistant instance used by the tests.
- *
- *   npm run ha -- up|demo|down|status
+ * Controls the disposable Home Assistant instance used by the tests (see cli.ts).
  *
  * Test another HA version: HA_VERSION=2027.1.0 npm test
  */
-import { execFileSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
+import { readLatestRelease } from '../../scripts/release-notes.ts';
 import { HaClient, type HaTokens } from './client.ts';
-import { createDemo } from './demo.ts';
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const CARD_FILE = join(ROOT, 'dist', 'charging-slider-card.js');
+export const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+export const CARD_FILE = join(ROOT, 'dist', 'charging-slider-card.js');
 const TOKEN_FILE = join(ROOT, 'tests', '.auth', 'ha.json');
 const IMAGE = `ghcr.io/home-assistant/home-assistant:${process.env.HA_VERSION || '2026.12.3'}`;
 const CONTAINER = 'csc-ha-test';
@@ -24,21 +23,26 @@ const PORT = process.env.HA_PORT ?? '18123';
 export const HA_URL = `http://127.0.0.1:${PORT}`;
 const CLIENT_ID = `${HA_URL}/`;
 
-function docker(...args: string[]): string {
-  return execFileSync('docker', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+async function docker(...args: string[]): Promise<string> {
+  const { stdout } = await promisify(execFile)('docker', args);
+  return stdout.trim();
 }
 
-function assertDocker(): void {
-  try {
-    docker('version', '--format', '{{.Server.Version}}');
-  } catch {
-    throw new Error('Docker is not reachable. Start Docker and try again.');
-  }
+async function isDockerRunning(): Promise<boolean> {
+  return docker('version', '--format', '{{.Server.Version}}').then(() => true, () => false);
+}
+
+async function ensureDocker(): Promise<void> {
+  if (await isDockerRunning()) return;
+  console.log('Starting Docker Desktop …');
+  await docker('desktop', 'start').catch(() => {}); // not available on Linux servers
+  if (!(await isDockerRunning())) throw new Error('Docker is not reachable. Start Docker and try again.');
 }
 
 /** Image of the running test container, or null. */
-function runningImage(): string | null {
-  return docker('ps', '--filter', `name=^${CONTAINER}$`, '--format', '{{.Image}}') || null;
+export async function runningImage(): Promise<string | null> {
+  if (!(await isDockerRunning())) return null;
+  return (await docker('ps', '--filter', `name=^${CONTAINER}$`, '--format', '{{.Image}}')) || null;
 }
 
 export function readTokens(): HaTokens {
@@ -107,7 +111,7 @@ async function onboard(): Promise<HaTokens> {
  * Points the dashboard resource to the current build. HA lets browsers cache
  * /local for 31 days, so without a new URL they would keep running an old card.
  */
-async function updateResource(client: HaClient): Promise<void> {
+export async function updateResource(client: HaClient): Promise<void> {
   const hash = createHash('sha256').update(readFileSync(CARD_FILE)).digest('hex');
   const url = `/local/charging-slider-card.js?v=${hash.slice(0, 8)}`;
   const resources = await client.send<Array<{ id: string; url: string }>>('lovelace/resources');
@@ -118,10 +122,12 @@ async function updateResource(client: HaClient): Promise<void> {
 
 /** Starts the instance or reuses the running one. */
 export async function up(): Promise<{ started: boolean }> {
-  assertDocker();
   if (!existsSync(CARD_FILE)) throw new Error('The card has not been built yet. Run: npm run build');
+  // Read by the release_preview integration when the instance starts
+  writeFileSync(join(ROOT, 'dist', 'release.json'), JSON.stringify(readLatestRelease()));
+  await ensureDocker();
 
-  if (runningImage() === IMAGE && existsSync(TOKEN_FILE)) {
+  if ((await runningImage()) === IMAGE && existsSync(TOKEN_FILE)) {
     try {
       await requestTokens({ grant_type: 'refresh_token', refresh_token: readTokens().refresh_token });
       return { started: false };
@@ -130,20 +136,17 @@ export async function up(): Promise<{ started: boolean }> {
     }
   }
 
-  down();
+  await down();
   console.log(`Starting ${IMAGE} …`);
-  execFileSync(
-    'docker',
-    [
-      'run', '-d', '--rm',
-      '--name', CONTAINER,
-      '-p', `127.0.0.1:${PORT}:8123`,
-      '-e', 'TZ=Europe/Berlin',
-      '-v', `${join(ROOT, 'tests', 'ha', 'configuration.yaml')}:/config/configuration.yaml:ro`,
-      '-v', `${join(ROOT, 'dist')}:/config/www:ro`,
-      IMAGE,
-    ],
-    { stdio: ['ignore', 'ignore', 'inherit'] }
+  await docker(
+    'run', '-d', '--rm',
+    '--name', CONTAINER,
+    '-p', `127.0.0.1:${PORT}:8123`,
+    '-e', 'TZ=Europe/Berlin',
+    '-v', `${join(ROOT, 'tests', 'ha', 'configuration.yaml')}:/config/configuration.yaml:ro`,
+    '-v', `${join(ROOT, 'tests', 'ha', 'custom_components')}:/config/custom_components:ro`,
+    '-v', `${join(ROOT, 'dist')}:/config/www:ro`,
+    IMAGE
   );
 
   await waitUntil('Home Assistant does not respond', async () => (await fetch(`${HA_URL}/api/onboarding`)).ok);
@@ -160,43 +163,7 @@ export async function up(): Promise<{ started: boolean }> {
   return { started: true };
 }
 
-export function down(): void {
-  if (docker('ps', '-aq', '--filter', `name=^${CONTAINER}$`)) docker('rm', '-f', CONTAINER);
-}
-
-async function main(command: string | undefined): Promise<void> {
-  switch (command) {
-    case 'up': {
-      const { started } = await up();
-      console.log(`${started ? 'Started' : 'Already running'}: ${HA_URL} (user test / password test-only)`);
-      break;
-    }
-    case 'demo': {
-      await up();
-      const client = await HaClient.connect(readTokens());
-      await updateResource(client);
-      const path = await createDemo(client).finally(() => client.close());
-      console.log(`Demo: ${HA_URL}${path} (user test / password test-only)`);
-      break;
-    }
-    case 'down':
-      assertDocker();
-      down();
-      console.log('Removed.');
-      break;
-    case 'status':
-      assertDocker();
-      console.log(runningImage() ?? 'not running');
-      break;
-    default:
-      console.error('Usage: npm run ha -- up|demo|down|status');
-      process.exitCode = 2;
-  }
-}
-
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  await main(process.argv[2]).catch((err: Error) => {
-    console.error(err.message);
-    process.exitCode = 1;
-  });
+export async function down(): Promise<void> {
+  if (!(await isDockerRunning())) return;
+  if (await docker('ps', '-aq', '--filter', `name=^${CONTAINER}$`)) await docker('rm', '-f', CONTAINER);
 }

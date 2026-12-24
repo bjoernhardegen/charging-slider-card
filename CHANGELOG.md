@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.3.0] - 2026-12-24
 
+Reworked and tested for Home Assistant 2026.12. Existing configurations keep working.
+
 ### Added
 - Hint when a handle entity is missing or unavailable.
 - Card picker: preview with real entities, and suggestions for entities that belong to a min/max pair.
