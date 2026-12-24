@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-24
+
 ### Added
 - Hint when a handle entity is missing or unavailable.
 - Card picker: preview with real entities, and suggestions for entities that belong to a min/max pair.
@@ -59,7 +61,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Initial release with min/ideal/max handles, state-of-charge display, inline and bottom layout.
 
-[Unreleased]: https://github.com/bjoernhardegen/charging-slider-card/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/bjoernhardegen/charging-slider-card/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/bjoernhardegen/charging-slider-card/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/bjoernhardegen/charging-slider-card/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/bjoernhardegen/charging-slider-card/compare/v1.0.1...v1.1.0
 [1.0.1]: https://github.com/bjoernhardegen/charging-slider-card/compare/v1.0.0...v1.0.1
