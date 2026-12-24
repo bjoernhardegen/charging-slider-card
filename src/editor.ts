@@ -153,14 +153,14 @@ function buildSchema(t: Translations, hasIdeal: boolean, hasOverride: boolean) {
     { name: 'title', label: t.title, selector: { text: {} } },
     { type: 'grid', name: '', column_min_width: '100px', schema: [
       { name: 'icon',       label: t.icon,       selector: { icon: {} } },
-      { name: 'icon_color', label: t.icon_color, selector: { 'ui-color': {} } },
+      { name: 'icon_color', label: t.icon_color, selector: { ui_color: {} } },
     ]},
     {
       name: 'layout',
       label: t.layout,
       selector: {
         select: {
-          mode: 'list',
+          mode: 'box', // the only mode that shows descriptions
           options: [
             { value: 'inline', label: t.layout_inline, description: t.layout_inline_desc },
             { value: 'bottom', label: t.layout_bottom, description: t.layout_bottom_desc },
@@ -176,13 +176,13 @@ function buildSchema(t: Translations, hasIdeal: boolean, hasOverride: boolean) {
       schema: [
         { name: 'min_entity', label: t.min_entity, selector: { entity: { domain: ['number', 'input_number'] } } },
         { type: 'grid', name: '', column_min_width: '100px', schema: [
-          { name: 'color_min', label: t.color_min, selector: { 'ui-color': {} } },
+          { name: 'color_min', label: t.color_min, selector: { ui_color: {} } },
           { name: 'icon_min',  label: t.icon_min,  selector: { icon: {} } },
         ]},
         ...(hasIdeal ? [
           { name: 'ideal_entity', label: t.ideal_entity, selector: { entity: { domain: ['number', 'input_number'] } } },
           { type: 'grid', name: '', column_min_width: '100px', schema: [
-            { name: 'color_ideal', label: t.color_ideal, selector: { 'ui-color': {} } },
+            { name: 'color_ideal', label: t.color_ideal, selector: { ui_color: {} } },
             { name: 'icon_ideal',  label: t.icon_ideal,  selector: { icon: {} } },
           ]},
         ] : [
@@ -190,7 +190,7 @@ function buildSchema(t: Translations, hasIdeal: boolean, hasOverride: boolean) {
         ]),
         { name: 'max_entity', label: t.max_entity, selector: { entity: { domain: ['number', 'input_number'] } } },
         { type: 'grid', name: '', column_min_width: '100px', schema: [
-          { name: 'color_max', label: t.color_max, selector: { 'ui-color': {} } },
+          { name: 'color_max', label: t.color_max, selector: { ui_color: {} } },
           { name: 'icon_max',  label: t.icon_max,  selector: { icon: {} } },
         ]},
       ],
@@ -202,7 +202,7 @@ function buildSchema(t: Translations, hasIdeal: boolean, hasOverride: boolean) {
       icon: 'mdi:battery-charging',
       schema: [
         { name: 'soc_entity', label: t.soc_entity, selector: { entity: { domain: ['sensor', 'number', 'input_number'] } } },
-        { name: 'color_soc',  label: t.color_soc,  selector: { 'ui-color': {} } },
+        { name: 'color_soc',  label: t.color_soc,  selector: { ui_color: {} } },
         { type: 'grid', name: '', schema: [
           { name: 'show_state',           label: t.show_state,           selector: { boolean: {} } },
           { name: 'hide_state_when_zero', label: t.hide_state_when_zero, selector: { boolean: {} } },
@@ -216,7 +216,7 @@ function buildSchema(t: Translations, hasIdeal: boolean, hasOverride: boolean) {
       icon: 'mdi:timer-outline',
       schema: [
         { name: 'charging_time_entity', label: t.charging_time_entity, selector: { entity: { domain: ['sensor', 'input_text'] } } },
-        { name: 'charging_time_color',  label: t.charging_time_color,  selector: { 'ui-color': {} } },
+        { name: 'charging_time_color',  label: t.charging_time_color,  selector: { ui_color: {} } },
       ],
     },
     {
@@ -252,7 +252,7 @@ function buildSchema(t: Translations, hasIdeal: boolean, hasOverride: boolean) {
                 },
               },
             },
-            { name: 'color_override', label: t.color_override, selector: { 'ui-color': {} } },
+            { name: 'color_override', label: t.color_override, selector: { ui_color: {} } },
           ]},
         ] : []),
       ],

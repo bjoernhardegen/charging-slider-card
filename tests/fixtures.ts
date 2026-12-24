@@ -170,12 +170,12 @@ export class CardPage {
   }
 
   /** Card configuration as saved in HA. */
-  async savedConfig(): Promise<Record<string, unknown>> {
+  async savedConfig(index = 0): Promise<Record<string, unknown> | undefined> {
     const config = await this.ha.send<{ views: Array<{ sections: Array<{ cards: Array<Record<string, unknown>> }> }> }>(
       'lovelace/config',
       { url_path: this.urlPath }
     );
-    return config.views[0].sections[0].cards[0];
+    return config.views[0].sections[0].cards[index];
   }
 }
 

@@ -9,11 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - Hint when a handle entity is missing or unavailable.
+- Card picker: preview with real entities, and suggestions for entities that belong to a min/max pair.
+- Grid sizes for sections views: one row for the inline layout, two for the bottom layout.
+- Colors accept hex values and CSS color names in addition to theme colors.
+- Accessible name and state for the override button, spoken values for the handles.
 - MIT license.
 
 ### Changed
 - Values snap to the entity's grid starting at its minimum (previously at 0). The maximum always stays reachable.
 - Arrow keys move by the step of the respective entity.
+- Values, state of charge and charging time use the language and number format of the user, including units.
+- The bottom layout is slightly more compact to fit the dashboard grid.
 - Locked handles act as a wall while dragging and can no longer be passed.
 
 ### Fixed
@@ -23,6 +29,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Changes from Home Assistant during a drag were lost or overwritten.
 - The editor wrote default values without being asked, which changed the color of the charging time.
 - The right mouse button started a drag.
+- The tooltip of the override button was always German.
+- The editor did not show the descriptions of the layouts.
 - If Home Assistant rejects a value, the card returns to the actual value.
 
 ## [1.2.0] - 2026-04-24

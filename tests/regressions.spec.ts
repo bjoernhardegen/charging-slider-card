@@ -87,7 +87,7 @@ test.describe('fixed bugs', () => {
     await editor.locator('ha-selector-text input').first().fill('New title');
     await page.getByRole('button', { name: 'Speichern' }).click();
 
-    await expect.poll(async () => (await card.savedConfig()).title).toBe('New title');
+    await expect.poll(async () => (await card.savedConfig())?.title).toBe('New title');
     expect(await card.savedConfig()).toEqual({ ...card.initialConfig, title: 'New title' });
   });
 

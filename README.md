@@ -15,6 +15,7 @@ A dashboard card for Home Assistant with one slider for 2–3 linked `number` or
 - **Two layouts:** slider next to the title or below it with value labels
 - **Custom colors and icons** for every handle
 - **Visual editor** in English and German
+- **Suggested in the card picker** when you select an entity that belongs to a min/max pair, such as `number.car_minimum_percentage` and `number.car_maximum_percentage`. Recognized words: `min` / `minimum`, `max` / `maximum`, and optionally `ideal` / `target` / `optimal`; the rest of the names and the unit must match
 - Works with mouse, touch and keyboard
 
 <!-- ha-marketplace:exclude-start -->
@@ -45,6 +46,8 @@ The button above opens HACS as well. By hand: **HACS** > three-dot menu > **Cust
 3. Add `/local/charging-slider-card.js` as a dashboard resource of type **JavaScript module**
 4. Reload your browser
 
+Browsers cache this file for up to 31 days. After updating it by hand, change the resource URL as well, for example to `/local/charging-slider-card.js?v=1.3.0`.
+
 <!-- ha-marketplace:exclude-end -->
 
 ## Layouts
@@ -67,6 +70,7 @@ The slider spans the full width below the title, with the value below each handl
 - **Steps:** values snap to the `min`, `max` and `step` of the respective entity.
 - **Keyboard:** arrow keys move the focused handle by one step, with Shift by five.
 - **Override:** while the override entity is on, the handles selected with `override_ignore` are dimmed and locked. They cannot be moved and stop the other handles. The lightning bolt toggles a `switch` or `input_boolean`; a `binary_sensor` is read-only.
+- **Size:** in sections views, the inline layout is one grid row high and the bottom layout two. An inline card with a charging time adapts its height to the content.
 - **Unavailable entities:** the affected handle is hidden and the card shows a hint. The other handles keep working.
 
 ![Active override with custom icons and colors](assets/screenshot-override.png)
@@ -148,7 +152,7 @@ colors:
 | `colors.soc` | string | — | Color of the SoC bar |
 | `colors.override` | string | — | Color of the override icon button when active |
 
-Color values are Home Assistant's theme colors: `primary`, `accent`, `red`, `pink`, `purple`, `deep-purple`, `indigo`, `blue`, `light-blue`, `cyan`, `teal`, `green`, `light-green`, `lime`, `yellow`, `amber`, `orange`, `deep-orange`, `brown`, `light-grey`, `grey`, `dark-grey`, `blue-grey`, `black`, `white`.
+Colors can be any CSS color such as `#ff8800`, or one of Home Assistant's theme colors: `primary`, `accent`, `red`, `pink`, `purple`, `deep-purple`, `indigo`, `blue`, `light-blue`, `cyan`, `teal`, `green`, `light-green`, `lime`, `yellow`, `amber`, `orange`, `deep-orange`, `brown`, `light-grey`, `grey`, `dark-grey`, `blue-grey`, `black`, `white`.
 
 <!-- ha-marketplace:exclude-start -->
 
@@ -166,6 +170,7 @@ npm run typecheck
 | `src/charging-slider-card.ts` | The card |
 | `src/editor.ts` | Visual editor |
 | `src/ordering.ts` | Handle ordering and step grid (pure functions) |
+| `src/suggestions.ts` | Entity selection for the card picker (pure functions) |
 | `src/styles.ts` | CSS, based on Home Assistant's CSS variables |
 | `src/types.ts` | TypeScript interfaces |
 
@@ -179,7 +184,8 @@ npm test                              # build, start Home Assistant, run all tes
 npm test -- ordering                  # only the ordering and step logic
 HA_VERSION=2026.12.3 npm test         # test against a specific Home Assistant version
 npm run ha -- up                      # keep an instance running for faster test runs
-npm run ha -- demo                    # same, plus a dashboard to try the card by hand
+npm run ha -- demo                    # same, plus a dashboard to try the card by hand;
+                                      # run again after a build so that browsers load the new version
 npm run ha -- down                    # remove it again
 npm run screenshots                   # regenerate the images in assets/ (needs ffmpeg)
 ```

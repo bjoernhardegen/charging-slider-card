@@ -2,7 +2,8 @@ import { LitElement, html, PropertyValues } from 'lit';
 import { customElement, state } from 'lit/decorators.js';
 import { cardStyles } from './styles.js';
 import { gridDecimals, moveHandle } from './ordering.js';
-import type { ChargingSliderCardConfig, Hass, HandleDef, HandleKey } from './types.js';
+import { findRelatedEntities, pickStubEntities } from './suggestions.js';
+import type { ChargingSliderCardConfig, EntityState, GridOptions, Hass, HandleDef, HandleKey } from './types.js';
 import './editor.js';
 
 // Register card with HA's card picker
@@ -17,11 +18,23 @@ window.customCards.push({
   name: 'Charging Slider Card',
   description: 'Multi-handle slider for min / ideal / max number entities',
   preview: true,
+  documentationURL: 'https://github.com/bjoernhardegen/charging-slider-card',
+  // Suggests the card in the picker for entities that come as a min/max pair
+  getEntitySuggestion: (hass: Hass, entityId: string) => {
+    const entities = findRelatedEntities(hass, entityId);
+    if (!entities) return null;
+    // HA 2026.12 assumes that `entities` is a list and crashes in buildPreview()
+    // (hui-suggestion-card.ts). With a length it leaves the object alone. The
+    // property is not enumerable, so it never ends up in the saved config.
+    Object.defineProperty(entities, 'length', { value: 0 });
+    return { config: { type: 'custom:charging-slider-card', layout: 'bottom', entities } };
+  },
 });
 
+/** Theme color names become HA's CSS variables, anything else (#hex, rgb()) is used as is. */
 function uiColorToCss(color: string | undefined): string | null {
-  if (!color || color === 'state-color') return null;
-  return `var(--${color}-color)`;
+  if (!color || ['state-color', 'state', 'none'].includes(color)) return null;
+  return /^[a-z]+(-[a-z]+)*$/.test(color) ? `var(--${color}-color, ${color})` : color;
 }
 
 @customElement('charging-slider-card')
@@ -69,11 +82,16 @@ export class ChargingSliderCard extends LitElement {
       return;
     }
 
+    // The real formatters arrive only after the first render or when the language changes
+    const localeChanged =
+      old?.formatEntityState !== hass.formatEntityState || old?.localize !== hass.localize;
+    if (localeChanged) this.requestUpdate();
+
     if (this._isDragging) return; // caught up in _commit()
 
     // Watch configured IDs, not _handles: missing entities may show up later
     const entityIds = Object.values(this._config.entities).filter((id): id is string => !!id);
-    if (entityIds.some((id) => old?.states[id] !== hass.states[id])) this._refresh();
+    if (localeChanged || entityIds.some((id) => old?.states[id] !== hass.states[id])) this._refresh();
   }
 
   get hass(): Hass | undefined {
@@ -94,18 +112,34 @@ export class ChargingSliderCard extends LitElement {
     this._config = { layout: 'inline', ...config };
   }
 
+  /** Height in units of 50 px, for masonry views. */
   getCardSize(): number {
-    return this._config?.layout === 'bottom' ? 3 : 1;
+    if (this._config?.layout === 'bottom') return 3;
+    return this._config?.entities.charging_time ? 2 : 1;
+  }
+
+  /** Size in sections views: rows of 56 px with 8 px gap. */
+  getGridOptions(): GridOptions {
+    const base = { columns: 12, min_columns: 6 };
+    if (this._config?.layout === 'bottom') return { ...base, rows: 2, min_rows: 2 };
+    // The extra line needs more than one row but would look lost in two
+    if (this._config?.entities.charging_time) return { ...base, rows: 'auto', min_rows: 2 };
+    return { ...base, rows: 1, min_rows: 1 };
   }
 
   static getConfigElement(): HTMLElement {
     return document.createElement('charging-slider-card-editor');
   }
 
-  static getStubConfig(): Partial<ChargingSliderCardConfig> {
+  static getStubConfig(
+    hass: Hass,
+    entities: string[],
+    entitiesFallback: string[]
+  ): Partial<ChargingSliderCardConfig> {
     return {
-      entities: { min: 'number.min', max: 'number.max' },
-      layout: 'inline',
+      // Without suitable entities setConfig() throws, and HA shows the description instead
+      entities: pickStubEntities(hass, [...entities, ...entitiesFallback]) ?? { min: '', max: '' },
+      layout: 'bottom',
     };
   }
 
@@ -120,6 +154,9 @@ export class ChargingSliderCard extends LitElement {
       this._buildHandles();
       this._updateDOM();
       this._hasBuiltHandles = true;
+    } else if (changed.has('_notice')) {
+      // The notice takes the place of elements that _updateDOM() fills
+      this._updateDOM();
     }
   }
 
@@ -135,10 +172,18 @@ export class ChargingSliderCard extends LitElement {
     const overrideDomain = overrideEntityId?.split('.')[0];
     const canToggle = overrideDomain === 'switch' || overrideDomain === 'input_boolean';
     const overrideColorCss = uiColorToCss(colors?.override);
-    const showHeader = !!(title || icon || overrideEntityId);
+    const overrideState = overrideEntityId ? this._hass?.states[overrideEntityId] : undefined;
+    const overrideName = overrideState?.attributes.friendly_name ?? overrideEntityId;
+    const notice = this._notice
+      ? html`<div class="csc-notice" title=${this._notice}>${this._notice}</div>`
+      : '';
+    // Inline cards with a charging time have a full-width line, otherwise the space next to the title is used
+    const hasBottomLine = hasChargingTime && !isBottom;
+    const headerNotice = hasBottomLine ? '' : notice;
+    const showHeader = !!(title || icon || overrideEntityId || headerNotice);
 
     return html`
-      <ha-card class="layout-${layout}">
+      <ha-card class="layout-${layout}${hasBottomLine ? ' has-bottom-line' : ''}">
         <div class="card-content">
           ${showHeader
             ? html`
@@ -146,12 +191,12 @@ export class ChargingSliderCard extends LitElement {
                   ${icon ? html`<ha-icon class="csc-icon" .icon=${icon} style=${iconColorCss ? `color:${iconColorCss}` : ''}></ha-icon>` : ''}
                   <div class="csc-info">
                     ${title ? html`<div class="csc-title">${title}</div>` : ''}
-                    ${show_state || (hasChargingTime && isBottom) ? html`
+                    ${headerNotice || (show_state || (hasChargingTime && isBottom) ? html`
                       <div class="csc-secondary-info">
                         ${show_state ? html`<div class="csc-state"></div>` : ''}
                         ${hasChargingTime && isBottom ? html`<div class="csc-charging-time"></div>` : ''}
                       </div>
-                    ` : ''}
+                    ` : '')}
                   </div>
                   ${overrideEntityId ? html`
                     <button
@@ -159,13 +204,14 @@ export class ChargingSliderCard extends LitElement {
                       style=${this._overrideActive && overrideColorCss ? `--csc-override-color:${overrideColorCss}` : ''}
                       ?disabled=${!canToggle}
                       @click=${this._toggleOverride}
-                      title=${this._overrideActive ? 'Override aktiv' : 'Override inaktiv'}
+                      title=${overrideState ? `${overrideName}: ${this._formatState(overrideState)}` : overrideName}
+                      aria-label=${overrideName}
+                      aria-pressed=${this._overrideActive}
                     ><ha-icon .icon=${this._overrideActive ? 'mdi:lightning-bolt' : 'mdi:lightning-bolt-outline'}></ha-icon></button>
                   ` : ''}
                 </div>
               `
             : ''}
-          ${this._notice ? html`<div class="csc-notice">${this._notice}</div>` : ''}
           <div class="csc-slider-wrap">
             <div class="csc-track-container">
               <div class="csc-track">
@@ -174,7 +220,7 @@ export class ChargingSliderCard extends LitElement {
             </div>
             <div class="csc-legend"></div>
           </div>
-          ${hasChargingTime && !isBottom ? html`<div class="csc-charging-time"></div>` : ''}
+          ${hasBottomLine ? notice || html`<div class="csc-charging-time"></div>` : ''}
         </div>
       </ha-card>
     `;
@@ -374,9 +420,8 @@ export class ChargingSliderCard extends LitElement {
     if (stateEl) {
       const hideWhenZero = this._config?.hide_state_when_zero;
       if (this._socValue !== null && !isNaN(this._socValue) && !(hideWhenZero && this._socValue === 0)) {
-        const socId = this._config?.entities?.soc;
-        const unit = socId ? (this._hass?.states[socId]?.attributes?.unit_of_measurement ?? '') : '';
-        stateEl.textContent = unit ? `${this._socValue} ${unit}` : String(this._socValue);
+        const soc = this._hass?.states[this._config!.entities.soc!];
+        stateEl.textContent = soc ? this._formatState(soc) : '';
       } else {
         stateEl.textContent = '';
       }
@@ -384,8 +429,9 @@ export class ChargingSliderCard extends LitElement {
 
     if (chargingTimeEl) {
       const ctId = this._config?.entities?.charging_time;
-      const state = ctId ? (this._hass?.states[ctId]?.state ?? '') : '';
-      chargingTimeEl.textContent = (state && state !== 'unavailable' && state !== 'unknown') ? state : '';
+      const st = ctId ? this._hass?.states[ctId] : undefined;
+      const hasTime = st?.state && st.state !== 'unavailable' && st.state !== 'unknown';
+      chargingTimeEl.textContent = hasTime ? this._formatState(st) : '';
       const ctColorCss = uiColorToCss(this._config?.charging_time_color);
       chargingTimeEl.style.color = ctColorCss ?? 'var(--primary-text-color)';
     }
@@ -403,10 +449,10 @@ export class ChargingSliderCard extends LitElement {
       el.style.left = `${this._valueToPct(val)}%`;
       el.setAttribute('aria-valuenow', String(val));
 
+      const text = this._formatValue(val, this._handles[i]);
+      el.setAttribute('aria-valuetext', text);
       const tooltip = el.querySelector<HTMLElement>('.csc-tooltip');
-      if (tooltip) {
-        tooltip.textContent = this._formatValue(val, this._handles[i]);
-      }
+      if (tooltip) tooltip.textContent = text;
     });
 
     // Fill spans from first (min) to last (max) handle
@@ -580,7 +626,13 @@ export class ChargingSliderCard extends LitElement {
   }
 
   private _formatValue(value: number, handle: HandleDef): string {
-    const formatted = value.toFixed(gridDecimals(handle));
-    return handle.unit ? `${formatted} ${handle.unit}` : formatted;
+    const entity = this._hass?.states[handle.entityId];
+    return entity ? this._formatState(entity, value.toFixed(gridDecimals(handle))) : '';
+  }
+
+  /** Text of a state in the user's language and number format, with unit. */
+  private _formatState(entity: EntityState, state = entity.state): string {
+    const unit = entity.attributes.unit_of_measurement;
+    return this._hass?.formatEntityState?.(entity, state) ?? (unit ? `${state} ${unit}` : state);
   }
 }

@@ -6,6 +6,7 @@
  * Test another HA version: HA_VERSION=2027.1.0 npm test
  */
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -14,6 +15,7 @@ import { HaClient, type HaTokens } from './client.ts';
 import { createDemo } from './demo.ts';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const CARD_FILE = join(ROOT, 'dist', 'charging-slider-card.js');
 const TOKEN_FILE = join(ROOT, 'tests', '.auth', 'ha.json');
 const IMAGE = `ghcr.io/home-assistant/home-assistant:${process.env.HA_VERSION || '2026.12.3'}`;
 const CONTAINER = 'csc-ha-test';
@@ -101,9 +103,23 @@ async function onboard(): Promise<HaTokens> {
   return tokens;
 }
 
+/**
+ * Points the dashboard resource to the current build. HA lets browsers cache
+ * /local for 31 days, so without a new URL they would keep running an old card.
+ */
+async function updateResource(client: HaClient): Promise<void> {
+  const hash = createHash('sha256').update(readFileSync(CARD_FILE)).digest('hex');
+  const url = `/local/charging-slider-card.js?v=${hash.slice(0, 8)}`;
+  const resources = await client.send<Array<{ id: string; url: string }>>('lovelace/resources');
+  const existing = resources.find((r) => r.url.startsWith('/local/charging-slider-card.js'));
+  if (!existing) await client.send('lovelace/resources/create', { res_type: 'module', url });
+  else if (existing.url !== url) await client.send('lovelace/resources/update', { resource_id: existing.id, url });
+}
+
 /** Starts the instance or reuses the running one. */
 export async function up(): Promise<{ started: boolean }> {
   assertDocker();
+  if (!existsSync(CARD_FILE)) throw new Error('The card has not been built yet. Run: npm run build');
 
   if (runningImage() === IMAGE && existsSync(TOKEN_FILE)) {
     try {
@@ -116,7 +132,6 @@ export async function up(): Promise<{ started: boolean }> {
 
   down();
   console.log(`Starting ${IMAGE} …`);
-  mkdirSync(join(ROOT, 'dist'), { recursive: true });
   execFileSync(
     'docker',
     [
@@ -138,10 +153,7 @@ export async function up(): Promise<{ started: boolean }> {
       'Home Assistant did not finish starting',
       async () => (await client.send<{ state: string }>('get_config')).state === 'RUNNING'
     );
-    await client.send('lovelace/resources/create', {
-      res_type: 'module',
-      url: '/local/charging-slider-card.js',
-    });
+    await updateResource(client);
   } finally {
     client.close();
   }
@@ -162,6 +174,7 @@ async function main(command: string | undefined): Promise<void> {
     case 'demo': {
       await up();
       const client = await HaClient.connect(readTokens());
+      await updateResource(client);
       const path = await createDemo(client).finally(() => client.close());
       console.log(`Demo: ${HA_URL}${path} (user test / password test-only)`);
       break;
