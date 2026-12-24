@@ -1,57 +1,81 @@
 # Charging Slider Card
 
-A Home Assistant Lovelace custom card providing a multi-handle slider for 2–3 linked `number` or `input_number` entities. Designed to match the visual style of HA Tile Cards.
+A dashboard card for Home Assistant with one slider for 2–3 linked `number` or `input_number` entities, designed to match the look of the built-in tile card.
 
-**Use case:** Wallbox charging settings — control minimum charge, optional ideal charge target, and maximum charge in a single card.
+**Use case:** wallbox and EV charging – set the minimum charge, an optional ideal target and the maximum charge in a single card.
 
-![Charging Slider Card demo](assets/recording_charging-slider.gif)
-
----
+![Dragging handles and locking one with the override](assets/recording_charging-slider.gif)
 
 ## Features
 
-- 2 or 3 handles (min / optional ideal / max)
-- Enforces ordering: min < ideal < max with push behavior
-- Optional state-of-charge (SoC) visualization as a colored bar along the track
-- Optional charging time remaining — displayed as secondary text
-- Optional charging power entity — animates the SoC bar at speed proportional to current power
-- Two layout modes: **Inline** (slider next to title) and **Bottom** (slider below title with legend)
-- Configurable icon with custom color
-- Custom MDI icon per handle (min / ideal / max)
-- Custom handle, SoC and charging time colors via HA's native `ui-color` picker
-- Show current SoC value as secondary text below the title (configurable)
-- **Override entity**: Link a `switch` or `input_boolean` to dim and lock configured handles; lightning-bolt icon button in the header toggles the entity
-- Graphical card editor with grouped, collapsible sections (HA Tile Card style)
-- DE / EN localization
+- **Two or three handles** (min / optional ideal / max) that always stay in order: dragging one handle pushes its neighbors along
+- **State of charge** as a colored bar on the track, animated while charging – the higher the charging power, the faster
+- **Remaining charging time** as secondary text
+- **Override:** a `switch`, `input_boolean` or `binary_sensor` locks selected handles
+- **Two layouts:** slider next to the title or below it with value labels
+- **Custom colors and icons** for every handle
+- **Visual editor** in English and German
+- Works with mouse, touch and keyboard
 
----
+<!-- ha-marketplace:exclude-start -->
 
 ## Installation
 
-### Via HACS (recommended)
+### Marketplace (Home Assistant 2026.11 or newer)
 
-1. In Home Assistant, open **HACS**
-2. Click the 3-dot menu → **Custom repositories**
-3. Enter `https://github.com/bjoernhardegen/charging-slider-card`, category: **Dashboard**
-4. Click **Add** → find "Charging Slider Card" in the list → **Download**
-5. Reload your browser
+[![Open this repository in the Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=bjoernhardegen&repository=charging-slider-card&category=plugin)
+
+Or by hand:
+
+1. Go to **Settings** > **Marketplace** and select **Add from link**
+2. Enter `https://github.com/bjoernhardegen/charging-slider-card` and select **Add**; if asked for a type, choose **Dashboard**
+3. Open the repository in the list and select **Install**
+4. Reload your browser
+
+Home Assistant asks you to connect a GitHub account when you add a repository this way.
+
+### HACS (older Home Assistant versions)
+
+The button above opens HACS as well. By hand: **HACS** > three-dot menu > **Custom repositories**, enter the URL above with the type **Dashboard**, then download the card and reload your browser.
 
 ### Manual
 
-```bash
-npm install
-npm run build
-```
+1. Download `charging-slider-card.js` from the [latest release](https://github.com/bjoernhardegen/charging-slider-card/releases/latest)
+2. Copy it to `/config/www/` in your Home Assistant installation
+3. Add `/local/charging-slider-card.js` as a dashboard resource of type **JavaScript module**
+4. Reload your browser
 
-Copy `dist/charging-slider-card.js` to `/config/www/` on your HA instance.
+<!-- ha-marketplace:exclude-end -->
 
-In HA → Settings → Dashboards → Resources, add:
-- URL: `/local/charging-slider-card.js`
-- Type: JavaScript module
+## Layouts
 
----
+### Inline (default)
+
+The title takes one half of the card, the slider the other.
+
+![Inline layout](assets/screenshot-inline.png)
+
+### Bottom
+
+The slider spans the full width below the title, with the value below each handle.
+
+![Bottom layout](assets/screenshot-bottom.png)
+
+## Behavior
+
+- **Order:** handles keep a distance of at least one step. Dragging a handle past its neighbor pushes the neighbor along.
+- **Steps:** values snap to the `min`, `max` and `step` of the respective entity.
+- **Keyboard:** arrow keys move the focused handle by one step, with Shift by five.
+- **Override:** while the override entity is on, the handles selected with `override_ignore` are dimmed and locked. They cannot be moved and stop the other handles. The lightning bolt toggles a `switch` or `input_boolean`; a `binary_sensor` is read-only.
+- **Unavailable entities:** the affected handle is hidden and the card shows a hint. The other handles keep working.
+
+![Active override with custom icons and colors](assets/screenshot-override.png)
 
 ## Configuration
+
+All options are available in the visual editor. YAML works as well.
+
+![Visual editor](assets/screenshot-editor.png)
 
 ### Minimal (YAML)
 
@@ -66,7 +90,7 @@ entities:
 
 ```yaml
 type: custom:charging-slider-card
-title: Ladeeinstellungen
+title: Charge settings
 icon: mdi:ev-station
 icon_color: primary
 layout: inline                # "inline" (default) | "bottom"
@@ -124,50 +148,30 @@ colors:
 | `colors.soc` | string | — | Color of the SoC bar |
 | `colors.override` | string | — | Color of the override icon button when active |
 
-Color values follow HA's `ui-color` selector: `primary`, `accent`, `red`, `pink`, `purple`, `deep-purple`, `indigo`, `blue`, `light-blue`, `cyan`, `teal`, `green`, `light-green`, `lime`, `yellow`, `amber`, `orange`, `deep-orange`, `brown`, `grey`, `blue-grey`.
+Color values are Home Assistant's theme colors: `primary`, `accent`, `red`, `pink`, `purple`, `deep-purple`, `indigo`, `blue`, `light-blue`, `cyan`, `teal`, `green`, `light-green`, `lime`, `yellow`, `amber`, `orange`, `deep-orange`, `brown`, `light-grey`, `grey`, `dark-grey`, `blue-grey`, `black`, `white`.
 
----
-
-## Layout modes
-
-### Inline (default)
-
-Title/icon occupy 50% of the card width, slider takes the other 50%. SoC value and charging time remaining appear below the title. In inline mode, the charging time text spans the full card width below the slider.
-
-![Inline layout](assets/screenshot-inline.png)
-
-### Bottom
-
-Slider spans the full card width below the title. Value labels are shown beneath each handle. SoC value and charging time remaining appear on the same line next to the title.
-
-![Bottom layout](assets/screenshot-bottom.png)
-
-### With charging time remaining
-
-![Charging time](assets/screenshot-charging-time.png)
-
----
+<!-- ha-marketplace:exclude-start -->
 
 ## Development
 
-```
-src/
-├── charging-slider-card.ts   # Main card component
-├── editor.ts                 # Lovelace card editor
-├── ordering.ts               # Handle ordering and step grid (pure functions)
-├── styles.ts                 # CSS (HA CSS variables)
-└── types.ts                  # TypeScript interfaces
-```
-
-The card uses imperative DOM management for slider handles to avoid Lit re-render conflicts during drag. Pointer events are attached to `document` (not the handle element) for compatibility with HA's Shadow DOM event handling.
-
 ```bash
-npm run build   # builds dist/charging-slider-card.js
+npm install
+npm run build       # build dist/charging-slider-card.js
+npm run watch       # rebuild on changes
+npm run typecheck
 ```
+
+| File | Content |
+|---|---|
+| `src/charging-slider-card.ts` | The card |
+| `src/editor.ts` | Visual editor |
+| `src/ordering.ts` | Handle ordering and step grid (pure functions) |
+| `src/styles.ts` | CSS, based on Home Assistant's CSS variables |
+| `src/types.ts` | TypeScript interfaces |
 
 ### Tests
 
-The Playwright tests run the built card inside a real, disposable Home Assistant container. Docker must be running; Node.js 22.18 or newer is required.
+The Playwright tests run the built card inside a real, disposable Home Assistant container. They need a running Docker and Node.js 22.18 or newer.
 
 ```bash
 npx playwright install chromium       # once
@@ -177,25 +181,23 @@ HA_VERSION=2026.12.3 npm test         # test against a specific Home Assistant v
 npm run ha -- up                      # keep an instance running for faster test runs
 npm run ha -- demo                    # same, plus a dashboard to try the card by hand
 npm run ha -- down                    # remove it again
+npm run screenshots                   # regenerate the images in assets/ (needs ffmpeg)
 ```
 
 ### Releasing a new version
 
-Use an **annotated tag** — the message is used as the GitHub Release body and displayed in HACS:
+Push an **annotated tag**. GitHub Actions builds the card and publishes the release, with the tag message as release notes:
 
 ```bash
-git tag -a vX.Y.Z -m "## vX.Y.Z — Short description
+git tag -a vX.Y.Z --cleanup=whitespace -m "## vX.Y.Z – Short description
 
 - Feature A
 - Feature B"
 
-git push origin main
-git push origin vX.Y.Z
+git push origin main vX.Y.Z
 ```
 
-GitHub Actions builds and publishes the release automatically. The tag message appears as release notes in HACS.
-
----
+<!-- ha-marketplace:exclude-end -->
 
 ## License
 

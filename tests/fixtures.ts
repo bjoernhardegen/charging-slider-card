@@ -7,6 +7,7 @@ import { readTokens } from './ha/container.ts';
 type CardConfig = Omit<ChargingSliderCardConfig, 'type' | 'entities'>;
 
 interface NumberOptions {
+  unit_of_measurement: string;
   min: number;
   max: number;
   step: number;

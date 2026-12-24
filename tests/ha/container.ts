@@ -86,8 +86,7 @@ async function onboard(): Promise<HaTokens> {
     return (await res.json()) as Record<string, string>;
   };
 
-  // Only for the disposable local instance, which listens on 127.0.0.1 only.
-  // German on purpose: it covers the translations and the decimal comma.
+  // Only for the disposable local instance, which listens on 127.0.0.1 only
   const user = await post('/api/onboarding/users', {
     client_id: CLIENT_ID,
     name: 'Test',

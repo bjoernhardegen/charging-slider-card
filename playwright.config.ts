@@ -12,6 +12,7 @@ export default defineConfig({
   use: {
     ...devices['Desktop Chrome'],
     baseURL: HA_URL,
+    // HA follows the browser language. German covers the translations and the decimal comma.
     locale: 'de-DE',
     actionTimeout: 10_000,
     // HA's service worker would cache resources
