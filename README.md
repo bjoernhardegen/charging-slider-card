@@ -154,6 +154,7 @@ Slider spans the full card width below the title. Value labels are shown beneath
 src/
 ├── charging-slider-card.ts   # Main card component
 ├── editor.ts                 # Lovelace card editor
+├── ordering.ts               # Handle ordering and step grid (pure functions)
 ├── styles.ts                 # CSS (HA CSS variables)
 └── types.ts                  # TypeScript interfaces
 ```
@@ -171,13 +172,11 @@ The Playwright tests run the built card inside a real, disposable Home Assistant
 ```bash
 npx playwright install chromium       # once
 npm test                              # build, start Home Assistant, run all tests, clean up
-npm test -- --grep-invert @bug        # only the behavior that is expected to work
+npm test -- ordering                  # only the ordering and step logic
 HA_VERSION=2026.12.3 npm test         # test against a specific Home Assistant version
 npm run ha -- up                      # keep an instance running for faster test runs
 npm run ha -- down                    # remove it again
 ```
-
-`tests/known-bugs.spec.ts` (tag `@bug`) describes the intended behavior for known bugs; these tests fail until the bug is fixed.
 
 ### Releasing a new version
 

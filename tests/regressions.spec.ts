@@ -1,12 +1,7 @@
-/**
- * Bekannte Fehler aus dem Review gegen HA 2026.12.3. Die Tests beschreiben das
- * Sollverhalten und sind rot, bis der jeweilige Fehler behoben ist.
- *
- * Nur den funktionierenden Bestand prüfen: npm test -- --grep-invert @bug
- */
+/** Fehler, die es einmal gab. Die Nummern stammen aus dem Review gegen HA 2026.12.3. */
 import { expect, test } from './fixtures.ts';
 
-test.describe('bekannte Fehler', { tag: '@bug' }, () => {
+test.describe('behobene Fehler', () => {
   test('1: nicht verfügbare Entität erzeugt weder NaN noch ungültige Aufrufe', async ({ sandbox, ha, page }) => {
     const entities = await sandbox.handles();
     await ha.forceState(entities.ideal, 'unavailable', { min: 0, max: 100, step: 5 });
@@ -19,6 +14,14 @@ test.describe('bekannte Fehler', { tag: '@bug' }, () => {
     expect.soft(card.setValueCalls.filter((c) => !Number.isFinite(c.value))).toEqual([]);
     await expect.soft(card.root.locator('.csc-legend')).not.toContainText('NaN');
     await expect.soft(card.handle('max')).toHaveAttribute('aria-valuenow', '90');
+    await expect.soft(card.handle('ideal')).toBeHidden();
+    await expect.soft(card.root.locator('.csc-notice')).toContainText('nicht verfügbar');
+    expect(await ha.numericState(entities.min)).toBe(40);
+
+    // Kommt die Entität zurück, ist alles wieder da
+    await ha.forceState(entities.ideal, '70', { min: 0, max: 100, step: 5 });
+    await expect(card.handle('ideal')).toBeVisible();
+    await expect(card.root.locator('.csc-notice')).toHaveCount(0);
   });
 
   test('2: gesperrtes Handle reagiert nicht auf die Tastatur', async ({ sandbox, ha, page }) => {
@@ -53,12 +56,14 @@ test.describe('bekannte Fehler', { tag: '@bug' }, () => {
     const card = await sandbox.open({ min, max });
     await expect(card.root.locator('.csc-track')).toBeAttached();
     await expect(card.handles).toHaveCount(0);
+    await expect(card.root.locator('.csc-notice')).toContainText(min);
 
     await ha.forceState(min, '20', { min: 0, max: 100, step: 5 });
     await ha.forceState(max, '80', { min: 0, max: 100, step: 5 });
     await expect.poll(() => card.knownState(max)).toBe('80');
 
     await expect(card.handles).toHaveCount(2);
+    await expect(card.root.locator('.csc-notice')).toHaveCount(0);
   });
 
   test('5: Änderungen während des Ziehens werden danach angezeigt', async ({ sandbox, ha, page }) => {
@@ -76,7 +81,7 @@ test.describe('bekannte Fehler', { tag: '@bug' }, () => {
   });
 
   test('6: Editor ändert nur, was geändert wurde', async ({ sandbox, page }) => {
-    const card = await sandbox.open(await sandbox.handles(), {}, { edit: true });
+    const card = await sandbox.open(await sandbox.handles(), { layout: undefined }, { edit: true });
     const editor = await card.openEditor();
 
     await editor.locator('ha-selector-text input').first().fill('Neuer Titel');
@@ -111,5 +116,35 @@ test.describe('bekannte Fehler', { tag: '@bug' }, () => {
 
     expect(card.setValueCalls).toEqual([]);
     expect(await ha.numericState(entities.min)).toBe(20);
+  });
+
+  test('Änderung eines anderen Handles während des Ziehens bleibt erhalten', async ({ sandbox, ha, page }) => {
+    const entities = await sandbox.handles();
+    const card = await sandbox.open(entities);
+    const track = (await card.root.locator('.csc-track-container').boundingBox())!;
+
+    await card.grab('min');
+    await page.mouse.move(track.x + track.width * 0.4, track.y + track.height / 2, { steps: 4 });
+    await ha.callService('input_number', 'set_value', { entity_id: entities.max, value: 80 });
+    await expect.poll(async () => parseFloat((await card.knownState(entities.max)) ?? '')).toBe(80);
+    await page.mouse.up();
+
+    await expect.poll(() => ha.numericState(entities.min)).toBe(40);
+    await card.expectValue('max', 80);
+    expect(card.setValueCalls).toEqual([{ entityId: entities.min, value: 40 }]);
+  });
+
+  test('lehnt HA den Aufruf ab, zeigt die Karte wieder den echten Wert', async ({ sandbox, ha }) => {
+    const entities = await sandbox.handles();
+    // Karte glaubt an ein Maximum von 200, die Entität erlaubt nur 100
+    await ha.forceState(entities.max, '90', { min: 0, max: 200, step: 5 });
+    const card = await sandbox.open(entities);
+    await card.expectValue('max', 90);
+
+    await card.drag('max', 80);
+
+    await expect.poll(() => card.setValueCalls).toEqual([{ entityId: entities.max, value: 160 }]);
+    await card.expectValue('max', 90);
+    expect(card.problems.filter((p) => p.startsWith('Ausnahme'))).toEqual([]);
   });
 });

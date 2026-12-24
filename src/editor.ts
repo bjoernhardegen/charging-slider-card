@@ -284,7 +284,7 @@ export class ChargingSliderCardEditor extends LitElement {
       soc_entity:   this._config?.entities?.soc   ?? '',
       color_soc:    this._config?.colors?.soc     ?? '',
       charging_time_entity: this._config?.entities?.charging_time ?? '',
-      charging_time_color: this._config?.charging_time_color ?? 'primary',
+      charging_time_color: this._config?.charging_time_color ?? '',
       charging_power_entity: this._config?.entities?.charging_power ?? '',
       charging_power_max:    this._config?.charging_power_max != null ? String(this._config.charging_power_max) : '',
       show_state:            this._config?.show_state            ?? false,
@@ -305,9 +305,15 @@ export class ChargingSliderCardEditor extends LitElement {
 
     const config: ChargingSliderCardConfig = {
       ...this._config,
-      layout: d.layout,
       entities: { min: d.min_entity, max: d.max_entity },
     };
+
+    // Defaults shown in the form are only written once the user picks something else
+    if (d.layout !== (this._config.layout ?? 'inline')) config.layout = d.layout;
+    if (d.override_ignore !== (this._config.override_ignore ?? 'ideal')) {
+      if (d.override_ignore) config.override_ignore = d.override_ignore;
+      else delete config.override_ignore;
+    }
 
     if (d.title)      config.title      = d.title;      else delete config.title;
     if (d.icon)       config.icon       = d.icon;       else delete config.icon;
@@ -324,8 +330,6 @@ export class ChargingSliderCardEditor extends LitElement {
     else delete config.charging_power_max;
     if (d.override_entity) config.entities.override_entity = d.override_entity;
     else delete config.entities.override_entity;
-    if (d.override_ignore) config.override_ignore = d.override_ignore as ChargingSliderCardConfig['override_ignore'];
-    else delete config.override_ignore;
 
     const colors: ChargingSliderCardConfig['colors'] = {};
     if (d.color_min)      colors.min      = d.color_min;

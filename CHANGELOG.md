@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Hinweistext, wenn eine Handle-Entität fehlt oder nicht verfügbar ist.
+
+### Changed
+- Werte rasten im Raster der Entität ab deren Minimum ein (bisher ab 0). Das Maximum bleibt immer erreichbar.
+- Pfeiltasten verstellen um die Schrittweite der jeweiligen Entität.
+- Gesperrte Handles wirken beim Ziehen als Wand und werden nicht mehr überfahren.
+
+### Fixed
+- Eine nicht verfügbare Entität führte zu `NaN`-Anzeigen und ungültigen Aufrufen für alle Handles.
+- Gesperrte Handles waren per Tastatur bedienbar.
+- Die Karte blieb leer, wenn eine Entität erst nach dem Laden erschien.
+- Änderungen aus Home Assistant während des Ziehens gingen verloren oder wurden überschrieben.
+- Der Editor schrieb ungefragt Standardwerte und änderte so die Farbe der Ladezeit.
+- Die rechte Maustaste löste ein Ziehen aus.
+- Lehnt Home Assistant einen Wert ab, zeigt die Karte wieder den tatsächlichen Wert.
+
 ## [1.1.0] - 2026-04-06
 
 ### Added

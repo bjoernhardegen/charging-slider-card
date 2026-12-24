@@ -45,6 +45,7 @@ export interface NumberEntityState {
 
 export interface Hass {
   language: string;
+  localize(key: string, values?: Record<string, string>): string;
   states: Record<string, NumberEntityState>;
   callService(
     domain: string,

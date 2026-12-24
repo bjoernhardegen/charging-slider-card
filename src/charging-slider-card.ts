@@ -1,6 +1,7 @@
 import { LitElement, html, PropertyValues } from 'lit';
 import { customElement, state } from 'lit/decorators.js';
 import { cardStyles } from './styles.js';
+import { gridDecimals, moveHandle } from './ordering.js';
 import type { ChargingSliderCardConfig, Hass, HandleDef, HandleKey } from './types.js';
 import './editor.js';
 
@@ -47,6 +48,8 @@ export class ChargingSliderCard extends LitElement {
   private _chargingPower: number | null = null;
 
   @state() private _overrideActive = false;
+  /** Hint about missing or unavailable handle entities */
+  @state() private _notice = '';
 
   private _isDragging = false;
   private _hasBuiltHandles = false;
@@ -66,22 +69,11 @@ export class ChargingSliderCard extends LitElement {
       return;
     }
 
-    if (!this._isDragging) {
-      const socId = this._config?.entities?.soc;
-      const chargingTimeId = this._config?.entities?.charging_time;
-      const chargingPowerId = this._config?.entities?.charging_power;
-      const overrideId = this._config?.entities?.override_entity;
-      const changed = this._handles.some(
-        (h) => old?.states[h.entityId] !== hass.states[h.entityId]
-      ) || !!(socId && old?.states[socId] !== hass.states[socId])
-        || !!(chargingTimeId && old?.states[chargingTimeId] !== hass.states[chargingTimeId])
-        || !!(chargingPowerId && old?.states[chargingPowerId] !== hass.states[chargingPowerId])
-        || !!(overrideId && old?.states[overrideId] !== hass.states[overrideId]);
-      if (changed) {
-        this._syncFromHass();
-        this._updateDOM();
-      }
-    }
+    if (this._isDragging) return; // caught up in _commit()
+
+    // Watch configured IDs, not _handles: missing entities may show up later
+    const entityIds = Object.values(this._config.entities).filter((id): id is string => !!id);
+    if (entityIds.some((id) => old?.states[id] !== hass.states[id])) this._refresh();
   }
 
   get hass(): Hass | undefined {
@@ -173,6 +165,7 @@ export class ChargingSliderCard extends LitElement {
                 </div>
               `
             : ''}
+          ${this._notice ? html`<div class="csc-notice">${this._notice}</div>` : ''}
           <div class="csc-slider-wrap">
             <div class="csc-track-container">
               <div class="csc-track">
@@ -189,36 +182,59 @@ export class ChargingSliderCard extends LitElement {
 
   // ─── Sync values from HA entity state ────────────────────────────────────
 
+  private _refresh(): void {
+    const before = JSON.stringify(this._handles);
+    this._syncFromHass();
+    if (JSON.stringify(this._handles) !== before) this._buildHandles();
+    this._updateDOM();
+  }
+
   private _syncFromHass(): void {
     if (!this._hass || !this._config) return;
     const { entities } = this._config;
 
-    const handles: HandleDef[] = [];
+    let handles: HandleDef[] = [];
+    const notices: string[] = [];
+    const addNotice = (key: string, entity: string): void => {
+      notices.push(this._hass!.localize(`ui.panel.lovelace.warning.${key}`, { entity }) || entity);
+    };
 
     const addHandle = (key: HandleKey, entityId: string): boolean => {
       const st = this._hass!.states[entityId];
-      if (!st) return false;
+      if (!st) {
+        addNotice('entity_not_found', entityId);
+        return false;
+      }
       handles.push({
         key,
         entityId,
         entityMin: st.attributes.min ?? 0,
         entityMax: st.attributes.max ?? 100,
-        step: st.attributes.step ?? 1,
+        step: st.attributes.step || 1,
         label: st.attributes.friendly_name ?? entityId,
         unit: st.attributes.unit_of_measurement ?? '',
       });
       return true;
     };
 
-    if (!addHandle('min', entities.min)) return;
+    const hasMin = addHandle('min', entities.min);
     if (entities.ideal) addHandle('ideal', entities.ideal);
-    if (!addHandle('max', entities.max)) return;
+    const hasMax = addHandle('max', entities.max);
+    if (!hasMin || !hasMax) handles = [];
 
     this._handles = handles;
+    // NaN while an entity is unavailable or unknown
     this._values = handles.map((h) => parseFloat(this._hass!.states[h.entityId].state));
-    this._globalMin = Math.min(...handles.map((h) => h.entityMin));
-    this._globalMax = Math.max(...handles.map((h) => h.entityMax));
-    this._globalStep = handles.reduce((s, h) => Math.min(s, h.step), handles[0].step);
+    handles.forEach((h, i) => {
+      if (isNaN(this._values[i])) addNotice('entity_unavailable', h.label);
+    });
+    this._notice = notices.join(' · ');
+
+    if (handles.length > 0) {
+      this._globalMin = Math.min(...handles.map((h) => h.entityMin));
+      this._globalMax = Math.max(...handles.map((h) => h.entityMax));
+      this._globalStep = Math.min(...handles.map((h) => h.step));
+    }
 
     const socId = entities.soc;
     if (socId) {
@@ -378,10 +394,14 @@ export class ChargingSliderCard extends LitElement {
     this._values.forEach((val, i) => {
       const el = handles[i];
       if (!el) return;
-      const pct = this._valueToPct(val);
-      el.style.left = `${pct}%`;
+      const isLocked = ignoredKeys.has(this._handles[i].key);
+      el.classList.toggle('is-overridden', isLocked);
+      el.setAttribute('aria-disabled', String(isLocked));
+      el.setAttribute('tabindex', isLocked ? '-1' : '0');
+      el.hidden = isNaN(val);
+      if (el.hidden) return;
+      el.style.left = `${this._valueToPct(val)}%`;
       el.setAttribute('aria-valuenow', String(val));
-      el.classList.toggle('is-overridden', ignoredKeys.has(this._handles[i].key));
 
       const tooltip = el.querySelector<HTMLElement>('.csc-tooltip');
       if (tooltip) {
@@ -391,15 +411,18 @@ export class ChargingSliderCard extends LitElement {
 
     // Fill spans from first (min) to last (max) handle
     // If SoC is set, fill only starts where SoC ends to avoid color mixing
-    if (fill && this._values.length >= 2) {
+    if (fill) {
       const minPct = this._valueToPct(this._values[0]);
       const maxPct = this._valueToPct(this._values[this._values.length - 1]);
-      const socPct = this._socValue !== null && !isNaN(this._socValue)
-        ? Math.max(0, Math.min(100, this._valueToPct(this._socValue)))
-        : null;
-      const fillStart = socPct !== null ? Math.min(Math.max(minPct, socPct), maxPct) : minPct;
-      fill.style.left = `${fillStart}%`;
-      fill.style.width = `${maxPct - fillStart}%`;
+      fill.hidden = this._values.length < 2 || isNaN(minPct) || isNaN(maxPct);
+      if (!fill.hidden) {
+        const socPct = this._socValue !== null && !isNaN(this._socValue)
+          ? Math.max(0, Math.min(100, this._valueToPct(this._socValue)))
+          : null;
+        const fillStart = socPct !== null ? Math.min(Math.max(minPct, socPct), maxPct) : minPct;
+        fill.style.left = `${fillStart}%`;
+        fill.style.width = `${maxPct - fillStart}%`;
+      }
     }
 
     // Update legend positions
@@ -407,8 +430,9 @@ export class ChargingSliderCard extends LitElement {
     if (legend) {
       const items = legend.querySelectorAll<HTMLElement>('.csc-legend-item');
       items.forEach((item, i) => {
-        item.style.left = `${this._valueToPct(this._values[i])}%`;
-        item.textContent = this._formatValue(this._values[i], this._handles[i]);
+        const isUnknown = isNaN(this._values[i]);
+        item.textContent = isUnknown ? '' : this._formatValue(this._values[i], this._handles[i]);
+        if (!isUnknown) item.style.left = `${this._valueToPct(this._values[i])}%`;
         item.classList.toggle('is-overridden', ignoredKeys.has(this._handles[i].key));
       });
     }
@@ -417,19 +441,18 @@ export class ChargingSliderCard extends LitElement {
   // ─── Drag logic ───────────────────────────────────────────────────────────
 
   private _onPointerDown(e: PointerEvent, idx: number): void {
+    if (e.button !== 0 || this._isDragging || this._isLocked(idx)) return;
     e.preventDefault();
     const handle = e.currentTarget as HTMLElement;
     const pointerId = e.pointerId;
 
+    const startValues = this._values;
     this._isDragging = true;
     handle.classList.add('is-dragging');
 
     const onMove = (moveEvent: PointerEvent): void => {
       if (moveEvent.pointerId !== pointerId) return;
-      const newVal = this._pointerToValue(moveEvent);
-      const next = [...this._values];
-      next[idx] = newVal;
-      this._values = this._enforceOrdering(next, idx);
+      this._move(idx, this._pointerToValue(moveEvent));
       this._updateDOM();
     };
 
@@ -440,7 +463,7 @@ export class ChargingSliderCard extends LitElement {
       document.removeEventListener('pointerup', onEnd);
       document.removeEventListener('pointercancel', onEnd);
       this._isDragging = false;
-      this._persistValues();
+      this._commit(idx, startValues);
     };
 
     document.addEventListener('pointermove', onMove);
@@ -457,18 +480,14 @@ export class ChargingSliderCard extends LitElement {
     const rect = container.getBoundingClientRect();
     const raw = (e.clientX - rect.left) / rect.width;
     const clamped = Math.max(0, Math.min(1, raw));
-    const rawValue =
-      this._globalMin + clamped * (this._globalMax - this._globalMin);
-    // Snap to global step
-    return (
-      Math.round(rawValue / this._globalStep) * this._globalStep
-    );
+    return this._globalMin + clamped * (this._globalMax - this._globalMin);
   }
 
   // ─── Keyboard support ─────────────────────────────────────────────────────
 
   private _onKeyDown(e: KeyboardEvent, idx: number): void {
-    const step = e.shiftKey ? this._globalStep * 5 : this._globalStep;
+    if (this._isDragging || this._isLocked(idx)) return;
+    const step = this._handles[idx].step * (e.shiftKey ? 5 : 1);
     let delta = 0;
 
     if (e.key === 'ArrowRight' || e.key === 'ArrowUp') delta = step;
@@ -476,57 +495,21 @@ export class ChargingSliderCard extends LitElement {
     else return;
 
     e.preventDefault();
-    const next = [...this._values];
-    next[idx] = this._values[idx] + delta;
-    this._values = this._enforceOrdering(next, idx);
-    this._updateDOM();
-    this._persistValues();
+    const startValues = this._values;
+    this._move(idx, this._values[idx] + delta);
+    this._commit(idx, startValues);
   }
 
-  // ─── Constraint algorithm ─────────────────────────────────────────────────
+  // ─── Moving handles ───────────────────────────────────────────────────────
 
-  /**
-   * Ensures values[0] < values[1] < ... < values[n-1] with at least
-   * _globalStep gap between each pair.
-   *
-   * Direction-aware: propagates left from the moved handle (so dragging
-   * right-handles leftward pushes lower handles left) and right from the
-   * moved handle (so dragging left-handles rightward pushes higher handles
-   * right).  A final clamp makes sure the moved handle itself is blocked
-   * when a neighbour has hit its entity wall.
-   */
-  private _enforceOrdering(values: number[], movedIdx: number): number[] {
-    const result = [...values];
-    const n = result.length;
-    const step = this._globalStep;
+  /** Handles that are locked by the override or have no known value. */
+  private _isLocked(idx: number): boolean {
+    return this._overrideIgnoredKeys().has(this._handles[idx].key) || isNaN(this._values[idx]);
+  }
 
-    // Clamp moved handle to its own entity bounds
-    result[movedIdx] = Math.max(
-      this._handles[movedIdx].entityMin,
-      Math.min(this._handles[movedIdx].entityMax, result[movedIdx])
-    );
-
-    // Propagate LEFT: each handle must be <= right neighbour - step
-    for (let i = movedIdx - 1; i >= 0; i--) {
-      result[i] = Math.min(result[i], result[i + 1] - step);
-      result[i] = Math.max(result[i], this._handles[i].entityMin);
-    }
-
-    // Propagate RIGHT: each handle must be >= left neighbour + step
-    for (let i = movedIdx + 1; i < n; i++) {
-      result[i] = Math.max(result[i], result[i - 1] + step);
-      result[i] = Math.min(result[i], this._handles[i].entityMax);
-    }
-
-    // Final clamp: if a neighbour hit a wall, block the moved handle too
-    if (movedIdx > 0) {
-      result[movedIdx] = Math.max(result[movedIdx], result[movedIdx - 1] + step);
-    }
-    if (movedIdx < n - 1) {
-      result[movedIdx] = Math.min(result[movedIdx], result[movedIdx + 1] - step);
-    }
-
-    return result;
+  private _move(idx: number, target: number): void {
+    const locked = this._handles.map((_, i) => this._isLocked(i));
+    this._values = moveHandle(this._handles, this._values, locked, idx, target, this._globalStep);
   }
 
   // ─── Override toggle ──────────────────────────────────────────────────────
@@ -550,23 +533,42 @@ export class ChargingSliderCard extends LitElement {
 
   // ─── HA Service call ──────────────────────────────────────────────────────
 
-  private _persistValues(): void {
-    if (!this._hass) return;
-
-    const ignoredKeys = this._overrideIgnoredKeys();
+  /** Ends an interaction: catches up with HA, then writes what the user changed. */
+  private _commit(idx: number, startValues: number[]): void {
+    const movedId = this._handles[idx].entityId;
+    const changed = new Map<string, number>();
     this._handles.forEach((h, i) => {
-      if (ignoredKeys.has(h.key)) return;
-      const newVal = this._values[i];
-      const oldVal = parseFloat(this._hass!.states[h.entityId].state);
-      if (Math.abs(newVal - oldVal) < 0.001) return;
-
-      // Use the entity's own domain (works for both "number" and "input_number")
-      const domain = h.entityId.split('.')[0];
-      this._hass?.callService(domain, 'set_value', {
-        entity_id: h.entityId,
-        value: newVal,
-      });
+      if (this._values[i] !== startValues[i]) changed.set(h.entityId, this._values[i]);
     });
+
+    // HA updates were skipped while dragging
+    this._refresh();
+    if (changed.size === 0) return;
+
+    const haValues = this._values;
+    this._values = haValues.map((value, i) =>
+      this._isLocked(i) ? value : (changed.get(this._handles[i].entityId) ?? value)
+    );
+    // Another handle may have changed in HA meanwhile: restore the ordering
+    const movedIdx = this._handles.findIndex((h) => h.entityId === movedId);
+    if (movedIdx >= 0 && !this._isLocked(movedIdx)) this._move(movedIdx, this._values[movedIdx]);
+    this._updateDOM();
+
+    this._handles.forEach((h, i) => {
+      if (this._isLocked(i) || Math.abs(this._values[i] - haValues[i]) < 0.001) return;
+      this._setValue(h.entityId, this._values[i]);
+    });
+  }
+
+  private async _setValue(entityId: string, value: number): Promise<void> {
+    // Use the entity's own domain (works for both "number" and "input_number")
+    const domain = entityId.split('.')[0];
+    try {
+      await this._hass?.callService(domain, 'set_value', { entity_id: entityId, value });
+    } catch {
+      // HA already shows the error; go back to the actual value
+      if (!this._isDragging) this._refresh();
+    }
   }
 
   // ─── Helpers ──────────────────────────────────────────────────────────────
@@ -578,11 +580,7 @@ export class ChargingSliderCard extends LitElement {
   }
 
   private _formatValue(value: number, handle: HandleDef): string {
-    const decimals =
-      handle.step < 1
-        ? (String(handle.step).split('.')[1]?.length ?? 0)
-        : 0;
-    const formatted = value.toFixed(decimals);
+    const formatted = value.toFixed(gridDecimals(handle));
     return handle.unit ? `${formatted} ${handle.unit}` : formatted;
   }
 }

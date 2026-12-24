@@ -88,6 +88,17 @@ export const cardStyles = css`
     margin-top: -8px;
   }
 
+  .csc-notice {
+    font-size: 12px;
+    color: var(--error-color, #db4437);
+  }
+
+  ha-card.layout-inline .csc-notice {
+    flex: 0 0 100%;
+    order: 1;
+    padding-bottom: 8px;
+  }
+
   ha-card.layout-inline .csc-slider-wrap {
     flex: 1 1 0;
     min-width: 0;
